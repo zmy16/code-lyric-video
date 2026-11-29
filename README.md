@@ -44,26 +44,58 @@ Lihat [references/style-catalog.md](./references/style-catalog.md) untuk bluepri
 
 ---
 
-## Cara Install
+## Cara Install ke Coding Agent
 
-### Opsi 1: Install lewat Skills CLI (Recommended)
+### Opsi 1: 1 Perintah Universal via Skills CLI (Recommended)
+Otomatis mendeteksi dan memasang skill ke **Antigravity, Claude Code, Codex, Cursor, Windsurf, Gemini CLI**, dan coding agent lain yang kompatibel:
+
 ```bash
 npx skills add zmy16/code-lyric-video
 ```
 
-### Opsi 2: Install Manual (Antigravity / Claude Code / Codex)
-Clone langsung ke folder global skills di perangkatmu:
+### Opsi 2: Install Manual per Coding Agent
 
+#### 1. Google Antigravity
+- **Global (aktif di semua workspace)**:
+  ```powershell
+  # Windows (PowerShell)
+  git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.gemini\config\skills\code-lyric-video"
+  ```
+  ```bash
+  # macOS / Linux
+  git clone https://github.com/zmy16/code-lyric-video.git ~/.gemini/config/skills/code-lyric-video
+  ```
+- **Per-Project**: clone ke `.agents/skills/code-lyric-video` di root repository proyekmu.
+
+#### 2. Claude Code
+- **Global**:
+  ```powershell
+  # Windows (PowerShell)
+  git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.claude\skills\code-lyric-video"
+  ```
+  ```bash
+  # macOS / Linux
+  git clone https://github.com/zmy16/code-lyric-video.git ~/.claude/skills/code-lyric-video
+  ```
+- **Per-Project**: clone ke `.claude/skills/code-lyric-video` di root proyek.
+
+#### 3. OpenAI Codex CLI / Universal Agent Skills (`.agents`)
+```powershell
+# Windows (PowerShell)
+git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.agents\skills\code-lyric-video"
+```
 ```bash
-# Antigravity (Windows PowerShell)
-git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.gemini\config\skills\code-lyric-video"
-
-# Universal Agent Skills (macOS / Linux)
+# macOS / Linux
 git clone https://github.com/zmy16/code-lyric-video.git ~/.agents/skills/code-lyric-video
 ```
 
+#### 4. Cursor / Gemini CLI / Agent Lainnya
+- **Cursor**: clone ke `~/.cursor/skills/code-lyric-video` (atau `.cursor/skills/code-lyric-video` di proyek).
+- **Gemini CLI**: clone ke `~/.gemini/skills/code-lyric-video`.
+- Setelah selesai, restart sesi chat agent agar `SKILL.md` langsung terbaca otomatis.
+
 ### Opsi 3: Download Paket `.skill`
-Unduh file `code-lyric-video.skill` langsung dari halaman [GitHub Releases](https://github.com/zmy16/code-lyric-video/releases/latest).
+Unduh file `code-lyric-video.skill` dari halaman [GitHub Releases](https://github.com/zmy16/code-lyric-video/releases/latest), lalu import lewat menu Skills Manager (jika tersedia) atau ekstrak isi foldernya ke salah satu path `skills/` di atas.
 
 ---
 
@@ -89,28 +121,6 @@ Agent akan otomatis menjalankan alur berikut:
 5. Memverifikasi keyframe stills sebelum merender video Curved-OLED Social-HD bersih tanpa watermark.
 
 ---
-
-## Struktur Repository
-
-```text
-code-lyric-video/
-├── SKILL.md                          # Workflow utama skill & menu 10 style
-├── README.md
-├── LICENSE                           # MIT
-├── references/
-│   ├── style-catalog.md              # Katalog 10 style + code paradigm blueprints
-│   ├── design-and-sync-guide.md      # Gimbal physics, caret cadence & FFmpeg HD specs
-│   └── style-gallery-10.jpg          # Galeri preview 5×2 hasil render live
-├── scripts/
-│   ├── recommend_style.mjs           # Auto-style mood detector
-│   ├── find_local_song.ps1           # Scanner audio lossless & file .lrc lokal
-│   ├── fetch_yt_audio.ps1            # Ekstraktor metadata & MP3 resmi via yt-dlp
-│   ├── fetch_lrc.mjs                 # Pengambil synced lyrics gratis via LRCLIB
-│   ├── parse_lrc.mjs                 # Kalkulator relative lyric timestamps
-│   └── init_project.ps1              # Project scaffolder dengan opsi -StylePreset
-└── resources/
-    └── template/                     # Template lengkap Remotion 4.0 v7.1.0
-```
 
 ## Lisensi
 
