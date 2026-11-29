@@ -1,4 +1,4 @@
-# 10-Style Cinema Catalog & Code Blueprints (`code-lyric-video` V7.0)
+# Style Catalog & Code Blueprints (`code-lyric-video` v7.1.0)
 
 Every style below is wired in `resources/template/src/presets.ts`. Setting `stylePreset` in `src/Root.tsx` (or via `init_project.ps1 -StylePreset <id>`) applies the complete visual stack automatically. Pair each visual style with its **dedicated Code Paradigm Blueprint** so no two songs ever look or read alike.
 

@@ -109,7 +109,7 @@ code-lyric-video/
 │   ├── parse_lrc.mjs                 # Relative lyric timing calculator
 │   └── init_project.ps1              # Project scaffolder with -StylePreset
 └── resources/
-    └── template/                     # Full Remotion 4.0 V7.1 10-Style Cinema template
+    └── template/                     # Full Remotion 4.0 v7.1.0 template
 ```
 
 ## License

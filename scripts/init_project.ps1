@@ -40,7 +40,7 @@ if (Test-Path -LiteralPath $RootPath) {
     Set-Content -LiteralPath $RootPath -Value $rootContent -NoNewline
 }
 
-Write-Host "Scaffolded code-lyric-video V7.0 (10-Style Cinema Pack) at: $TargetDir" -ForegroundColor Green
+Write-Host "Scaffolded code-lyric-video v7.1.0 at: $TargetDir" -ForegroundColor Green
 Write-Host "Selected Style Preset: $StylePreset" -ForegroundColor Magenta
 Write-Host "Available 10 Styles:" -ForegroundColor Cyan
 Write-Host "  01 midnight-velvet | 02 noir-zen      | 03 cyber-tokyo  | 04 crimson-crash | 05 crt-hacker"
