@@ -1,0 +1,182 @@
+export type TokenKind =
+  | 'keyword'
+  | 'fn'
+  | 'macro'
+  | 'string'
+  | 'ident'
+  | 'lifetime'
+  | 'type'
+  | 'punct'
+  | 'operator'
+  | 'comment'
+  | 'errorText'
+  | 'warnText';
+
+export type StylePresetId =
+  | 'midnight-velvet'
+  | 'noir-zen'
+  | 'cyber-tokyo'
+  | 'crimson-crash'
+  | 'crt-hacker'
+  | 'arctic-frost'
+  | 'amber-vinyl'
+  | 'neovim-ghost'
+  | 'emerald-rain'
+  | 'sakura-dream';
+
+export type ThemePresetId =
+  | 'midnight-neon'
+  | 'noir-glass'
+  | 'cyber-violet'
+  | 'crimson-heartbreak'
+  | 'crt-matrix'
+  | 'arctic-minimal'
+  | 'amber-nostalgia'
+  | 'neovim-tokyo'
+  | 'emerald-rain'
+  | 'sakura-dream';
+
+export type LanguageId = 'rust' | 'typescript' | 'python' | 'go';
+
+export type EditorStyleId =
+  | 'vscode-classic'
+  | 'zen-minimal'
+  | 'neovim-hud'
+  | 'terminal-tty'
+  | 'cursor-ai'
+  | 'apple-xcode';
+
+export type PanelModeId = 'terminal' | 'problems' | 'none';
+
+export type SurfaceFxId = 'none' | 'crt-scanlines' | 'film-grain' | 'sakura-bokeh';
+
+export type CameraStyleId =
+  | 'cinematic-tilt'
+  | 'reverse-tilt'
+  | 'dynamic-dutch'
+  | 'macro-front'
+  | 'floating-orbit';
+
+export interface CodeToken {
+  text: string;
+  kind: TokenKind;
+}
+
+export interface SquiggleSpec {
+  startChar: number;
+  endChar: number;
+  severity: 'error' | 'warn';
+  appearAtSec: number;
+}
+
+export interface InlineBadgeSpec {
+  text: string;
+  severity: 'error' | 'warn' | 'clock';
+  appearAtSec: number;
+}
+
+export interface AutocompleteItem {
+  badge: 'm' | 'f' | 't';
+  label: string;
+  detail: string;
+}
+
+export interface AutocompleteSpec {
+  /** Character index inside the line where the completed word begins */
+  anchorChar: number;
+  /** Characters typed manually before Enter/Tab (e.g. 3 for "for" in "forgotten") */
+  prefixChars?: number;
+  /** Total character length of the full completed word (e.g. 9 for "forgotten") */
+  completeLength?: number;
+  showFromSec: number;
+  /** Optional initial highlighted row before switching with keyboard Up/Down arrow */
+  initialSelectedIndex?: number;
+  /** Optional second when keyboard arrow switches selection to selectedIndex */
+  selectSwitchAtSec?: number;
+  /** Exact second when Enter/Tab completes the rest of the word instantaneously */
+  acceptAtSec?: number;
+  hideAtSec: number;
+  selectedIndex: number;
+  items: AutocompleteItem[];
+}
+
+export interface HoverTooltipSpec {
+  anchorChar: number;
+  showFromSec: number;
+  hideAtSec: number;
+  title: string;
+  body: string;
+  severity: 'error' | 'warn' | 'info';
+}
+
+export interface CameraHint {
+  zoom: number;
+  tiltX: number;
+  tiltY: number;
+  tiltZ: number;
+  shake?: number;
+  /** Enables horizontal neon anamorphic flare & subtle RGB split on climax lines */
+  flare?: boolean;
+  mode?: 'caret' | 'wide';
+}
+
+export interface HighlightSpanSpec {
+  startChar: number;
+  endChar: number;
+  tone?: 'blue' | 'amber' | 'crimson';
+  appearAtSec: number;
+}
+
+export interface ScriptLine {
+  id: string;
+  lineNumber: number;
+  indent: number;
+  tokens: CodeToken[];
+  startSec: number;
+  endSec: number;
+  preTyped?: boolean;
+  /** If true, line types cleanly without hijacking camera pan/zoom (ideal for brief `}` lines) */
+  cameraIgnore?: boolean;
+  gitStatus?: 'added' | 'modified' | 'error';
+  lyricSubtitle?: string;
+  squiggle?: SquiggleSpec;
+  inlineBadge?: InlineBadgeSpec;
+  autocomplete?: AutocompleteSpec;
+  hoverTooltip?: HoverTooltipSpec;
+  /** Optional VS Code word selection / occurrence highlight boxes */
+  highlightSpans?: HighlightSpanSpec[];
+  camera: CameraHint;
+}
+
+export interface TerminalLogLine {
+  appearAtSec: number;
+  kind: 'cmd' | 'warn' | 'error' | 'note' | 'dim';
+  prefix?: string;
+  text: string;
+  /** Optional file/line location for VS Code PROBLEMS drawer mode */
+  location?: string;
+}
+
+export interface SongScript {
+  id: string;
+  title: string;
+  songCredit: string;
+  defaultStylePreset?: StylePresetId;
+  defaultLanguage: LanguageId;
+  defaultTheme: ThemePresetId;
+  defaultEditorStyle?: EditorStyleId;
+  defaultPanelMode?: PanelModeId;
+  defaultFileName: string;
+  defaultSecondaryTab: string;
+  functionBreadcrumb: string;
+  durationSec: number;
+  defaultAudioStartSec: number;
+  terminalRevealSec: number;
+  wideZoomOutSec: number;
+  lines: ScriptLine[];
+  terminalLogs: TerminalLogLine[];
+}
+
+export function getLinePlainText(line: ScriptLine): string {
+  return line.tokens.map((t) => t.text).join('');
+}

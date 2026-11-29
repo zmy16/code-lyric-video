@@ -1,0 +1,589 @@
+import React, { useMemo } from 'react';
+import {
+  AbsoluteFill,
+  interpolate,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+import { loadFont as loadJetBrainsMono } from '@remotion/google-fonts/JetBrainsMono';
+import { loadFont as loadInter } from '@remotion/google-fonts/Inter';
+import {
+  CHAR_WIDTH_1X,
+  CODE_TOP_PADDING_1X,
+  FONT_SIZE_1X,
+  GUTTER_WIDTH_1X,
+  LINE_HEIGHT_1X,
+  R,
+  STAGE_WIDTH_1X,
+} from './layout';
+import {
+  getSmoothCaretState,
+  simulateGimbalTrack,
+  smootherstep,
+} from './gimbal';
+import { STYLE_PRESETS } from './presets';
+import { CodeLyricProps } from './schema';
+import { getSongScript } from './song';
+import { THEME_PALETTES } from './themes';
+import { ScriptLine } from './types';
+import { IdeChrome } from './components/IdeChrome';
+import { CodeLine } from './components/CodeLine';
+import { AutocompletePopup } from './components/AutocompletePopup';
+import { TerminalPanel } from './components/TerminalPanel';
+import { StatusBar } from './components/StatusBar';
+import { AudioReactiveScene } from './components/AudioLayer';
+
+loadJetBrainsMono('normal', {
+  weights: ['400', '500', '600', '700'],
+  subsets: ['latin'],
+});
+loadInter('normal', {
+  weights: ['400', '500', '600', '700', '800'],
+  subsets: ['latin'],
+});
+
+function getActiveLineIndex(lines: ScriptLine[], timeSec: number): number {
+  let active = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (timeSec >= lines[i].startSec) {
+      active = i;
+    }
+  }
+  return active;
+}
+
+function getLineActiveWeight(
+  lines: ScriptLine[],
+  idx: number,
+  timeSec: number
+): number {
+  const line = lines[idx];
+  const nextLine = idx + 1 < lines.length ? lines[idx + 1] : null;
+  const fadeDur = 0.28;
+
+  const enter =
+    idx === 0
+      ? 1
+      : smootherstep((timeSec - (line.startSec - fadeDur * 0.5)) / fadeDur);
+  const exit = nextLine
+    ? 1 - smootherstep((timeSec - (nextLine.startSec - fadeDur * 0.5)) / fadeDur)
+    : 1;
+
+  return Math.max(0, Math.min(1, Math.min(enter, exit)));
+}
+
+export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height, durationInFrames } = useVideoConfig();
+
+  const script = useMemo(
+    () => getSongScript(props.compositionKey),
+    [props.compositionKey]
+  );
+
+  // Resolve active visual stack from the 10-Style Preset Pack (or manual overrides)
+  const preset = STYLE_PRESETS[props.stylePreset];
+  const effectiveTheme = props.usePresetVisuals ? preset.theme : props.theme;
+  const effectiveEditorStyle = props.usePresetVisuals
+    ? preset.editorStyle
+    : props.editorStyle;
+  const effectivePanelMode = props.usePresetVisuals
+    ? preset.panelMode
+    : props.panelMode;
+  const effectiveSurfaceFx = props.usePresetVisuals
+    ? preset.surfaceFx
+    : props.surfaceFx;
+  const effectiveCameraStyle = props.usePresetVisuals
+    ? preset.cameraStyle
+    : props.cameraStyle;
+  const effectiveShowMinimap = props.usePresetVisuals
+    ? preset.showMinimap
+    : props.showMinimap;
+  const effectiveShowGitGutter = props.usePresetVisuals
+    ? preset.showGitGutter
+    : props.showGitGutter;
+  const effectiveShowStatusBar = props.usePresetVisuals
+    ? preset.showStatusBar
+    : props.showStatusBar;
+  const effectiveGlow = props.usePresetVisuals
+    ? preset.glowIntensity
+    : props.glowIntensity;
+  const effectiveReflection = props.usePresetVisuals
+    ? preset.reflectionOpacity
+    : props.reflectionOpacity;
+  const effectiveDof = props.usePresetVisuals
+    ? preset.dofStrength
+    : props.dofStrength;
+  const effectiveChromatic = props.usePresetVisuals
+    ? preset.chromaticBoost
+    : props.chromaticBoost;
+  const effectiveCameraTilt = props.usePresetVisuals
+    ? preset.cameraTilt
+    : props.cameraTilt;
+
+  const palette = THEME_PALETTES[effectiveTheme];
+
+  // Deterministic 600Hz critically-damped physics gimbal track (C3 continuous, zero hitches)
+  const gimbalTrack = useMemo(
+    () =>
+      simulateGimbalTrack(
+        script,
+        fps,
+        durationInFrames,
+        effectiveCameraTilt,
+        props.timingOffsetSec,
+        effectiveCameraStyle
+      ),
+    [
+      script,
+      fps,
+      durationInFrames,
+      effectiveCameraTilt,
+      props.timingOffsetSec,
+      effectiveCameraStyle,
+    ]
+  );
+
+  const clampedFrame = Math.max(0, Math.min(durationInFrames, frame));
+  const cam = gimbalTrack[clampedFrame];
+
+  const rawTimeSec = frame / fps;
+  const timeSec = Math.max(0, rawTimeSec + props.timingOffsetSec);
+
+  const breathX = Math.sin(rawTimeSec * 0.42) * 4.0;
+  const breathY = Math.cos(rawTimeSec * 0.34) * 3.0;
+  const breathTiltX = Math.sin(rawTimeSec * 0.36) * 0.5 * effectiveCameraTilt;
+  const breathTiltY = Math.cos(rawTimeSec * 0.28) * 0.65 * effectiveCameraTilt;
+
+  const activeLineIdx = getActiveLineIndex(script.lines, timeSec);
+  const activeLine = script.lines[activeLineIdx];
+  const activeCaret = getSmoothCaretState(activeLine, timeSec);
+
+  const { errorCount, warnCount } = useMemo(() => {
+    let errors = 0;
+    let warns = 0;
+    for (const l of script.lines) {
+      if (l.squiggle && timeSec >= l.squiggle.appearAtSec) {
+        if (l.squiggle.severity === 'error') errors++;
+        else warns++;
+      } else if (l.inlineBadge && timeSec >= l.inlineBadge.appearAtSec) {
+        if (l.inlineBadge.severity === 'error') errors++;
+        else if (l.inlineBadge.severity === 'warn') warns++;
+      }
+    }
+    return { errorCount: errors, warnCount: warns };
+  }, [script.lines, timeSec]);
+
+  const masterOpacity =
+    interpolate(frame, [0, 28], [0, 1], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }) *
+    interpolate(frame, [durationInFrames - 42, durationInFrames], [1, 0], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+
+  const isErrorMoment =
+    activeLine.inlineBadge?.severity === 'error' ||
+    activeLine.tokens.some((t) => t.kind === 'macro' || t.kind === 'errorText');
+
+  return (
+    <AudioReactiveScene
+      audioFile={props.audioFile}
+      audioStartSec={props.audioStartSec}
+      muteAudio={props.muteAudio}
+      audioVolume={props.audioVolume}
+    >
+      {(audio) => {
+        const [amb1, amb2] = isErrorMoment
+          ? palette.ambientError
+          : palette.ambientNormal;
+        const ambientPrimary = `rgba(${amb1}, ${(0.12 + audio.bass * 0.08).toFixed(3)})`;
+        const ambientSecondary = `rgba(${amb2}, ${(0.09 + audio.vocal * 0.07).toFixed(3)})`;
+
+        const stageScale = cam.zoom / R;
+        const noPanelYShift = effectivePanelMode === 'none' ? 56 * R : 0;
+        const tx = (width * 0.5 + breathX).toFixed(4);
+        const ty = (height * 0.5 + breathY + noPanelYShift * (1 - Math.min(1, cam.zoom))).toFixed(4);
+        const rx = (cam.tiltX + breathTiltX).toFixed(4);
+        const ry = (cam.tiltY + breathTiltY).toFixed(4);
+        const rz = cam.tiltZ.toFixed(4);
+        const cx = (-cam.x * R).toFixed(4);
+        const cy = (-cam.y * R).toFixed(4);
+
+        return (
+          <AbsoluteFill
+            style={{
+              backgroundColor: palette.bg,
+              overflow: 'hidden',
+            }}
+          >
+            {/* Ambient Atmospheric Glow Background */}
+            <AbsoluteFill
+              style={{
+                background: `radial-gradient(ellipse 76% 46% at 50% 48%, ${ambientPrimary} 0%, transparent 66%), radial-gradient(ellipse 66% 42% at 62% 58%, ${ambientSecondary} 0%, transparent 74%)`,
+                opacity: masterOpacity,
+              }}
+            />
+
+            {/* Optional Soft Pastel Bokeh Orbs (Sakura Dream) */}
+            {effectiveSurfaceFx === 'sakura-bokeh' && (
+              <AbsoluteFill style={{ pointerEvents: 'none', opacity: masterOpacity * 0.55 }}>
+                {[
+                  { x: 14, y: 18, s: 180, c: 'rgba(249, 168, 212, 0.24)', sp: 0.45 },
+                  { x: 84, y: 26, s: 240, c: 'rgba(196, 181, 253, 0.2)', sp: 0.32 },
+                  { x: 22, y: 78, s: 210, c: 'rgba(125, 211, 252, 0.18)', sp: 0.5 },
+                  { x: 78, y: 82, s: 160, c: 'rgba(244, 114, 182, 0.22)', sp: 0.38 },
+                ].map((orb, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      position: 'absolute',
+                      left: `${orb.x + Math.sin(rawTimeSec * orb.sp + idx) * 2.5}%`,
+                      top: `${orb.y + Math.cos(rawTimeSec * orb.sp + idx) * 2.2}%`,
+                      width: orb.s,
+                      height: orb.s,
+                      borderRadius: '50%',
+                      background: `radial-gradient(circle, ${orb.c} 0%, transparent 70%)`,
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                  />
+                ))}
+              </AbsoluteFill>
+            )}
+
+            {/* 3D Perspective Camera Viewport */}
+            <AbsoluteFill
+              style={{
+                perspective: '1180px',
+                perspectiveOrigin: '50% 50%',
+                opacity: masterOpacity,
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  width: STAGE_WIDTH_1X * R,
+                  backgroundColor: palette.editorBg,
+                  borderRadius: effectiveEditorStyle === 'terminal-tty' ? 8 * R : 18 * R,
+                  border: `${R}px solid ${palette.chromeBorder}`,
+                  boxShadow: `0 ${40 * R}px ${120 * R}px rgba(0, 0, 0, 0.92), 0 0 ${Math.round(
+                    74 * R * effectiveGlow
+                  )}px rgba(${amb1}, 0.13)`,
+                  overflow: 'hidden',
+                  textRendering: 'geometricPrecision',
+                  WebkitFontSmoothing: 'antialiased',
+                  transformOrigin: '0px 0px',
+                  transform: `translate3d(${tx}px, ${ty}px, 0px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${stageScale.toFixed(
+                    6
+                  )}) translate3d(${cx}px, ${cy}px, 0px)`,
+                  willChange: 'transform',
+                }}
+              >
+                <IdeChrome
+                  username={props.username}
+                  fileName={props.fileName}
+                  secondaryTab={props.secondaryTab}
+                  functionBreadcrumb={script.functionBreadcrumb}
+                  language={props.language}
+                  palette={palette}
+                  glowIntensity={effectiveGlow}
+                  editorStyle={effectiveEditorStyle}
+                  clockBadge={props.clockBadge}
+                />
+
+                {/* Code Editor Surface */}
+                <div
+                  style={{
+                    position: 'relative',
+                    paddingTop: CODE_TOP_PADDING_1X * R,
+                    paddingBottom: (effectivePanelMode === 'none' ? 54 : 24) * R,
+                    backgroundColor: palette.editorBg,
+                  }}
+                >
+                  {script.lines.map((line, idx) => {
+                    const caret = getSmoothCaretState(line, timeSec);
+                    const hasStarted = line.preTyped || timeSec >= line.startSec;
+                    const isActive = idx === activeLineIdx;
+                    const activeWeight = getLineActiveWeight(
+                      script.lines,
+                      idx,
+                      timeSec
+                    );
+
+                    const wideFocusStopDown =
+                      1 -
+                      smootherstep(
+                        interpolate(
+                          timeSec,
+                          [script.wideZoomOutSec - 0.2, script.wideZoomOutSec + 1.8],
+                          [0, 1],
+                          { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+                        )
+                      );
+                    const lineDist = Math.abs(idx - activeLineIdx);
+                    const rawDof =
+                      lineDist <= 0.5
+                        ? 0
+                        : Math.min(2.6, (lineDist - 0.65) * 0.72);
+                    const dofBlurPx =
+                      rawDof *
+                      (1 - activeWeight) *
+                      effectiveDof *
+                      wideFocusStopDown;
+
+                    return (
+                      <CodeLine
+                        key={line.id}
+                        line={line}
+                        typedCount={caret.typedCount}
+                        keystrokeTimes={caret.keystrokeTimes}
+                        caretPos={caret.caretPos}
+                        caretVel={caret.caretVel}
+                        isActive={isActive}
+                        activeWeight={activeWeight}
+                        dofBlurPx={dofBlurPx}
+                        hasStarted={hasStarted}
+                        timeSec={timeSec}
+                        fps={fps}
+                        palette={palette}
+                        glowIntensity={effectiveGlow}
+                        reflectionOpacity={effectiveReflection}
+                        vocalEnergy={audio.vocal}
+                        bassEnergy={audio.bass}
+                        showGitGutter={effectiveShowGitGutter}
+                        chromaticBoost={effectiveChromatic}
+                        clockBadge={props.clockBadge}
+                      />
+                    );
+                  })}
+
+                  {/* Floating IntelliSense Autocomplete Popups */}
+                  {script.lines.map((line, idx) => {
+                    if (!line.autocomplete) return null;
+                    const caret = getSmoothCaretState(line, timeSec);
+                    const typedPrefixLen = Math.max(
+                      0,
+                      caret.typedCount - line.autocomplete.anchorChar
+                    );
+                    const leftPx =
+                      (GUTTER_WIDTH_1X +
+                        (line.indent + line.autocomplete.anchorChar) *
+                          CHAR_WIDTH_1X -
+                        140) *
+                      R;
+                    const topPx =
+                      (CODE_TOP_PADDING_1X +
+                        idx * LINE_HEIGHT_1X +
+                        FONT_SIZE_1X * 1.78) *
+                      R;
+
+                    return (
+                      <AutocompletePopup
+                        key={`ac-${line.id}`}
+                        spec={line.autocomplete}
+                        typedPrefixLen={typedPrefixLen}
+                        timeSec={timeSec}
+                        fps={fps}
+                        leftPx={leftPx}
+                        topPx={topPx}
+                        glowIntensity={effectiveGlow}
+                      />
+                    );
+                  })}
+
+                  {/* Optional Right-Edge VS Code Code Minimap */}
+                  {effectiveShowMinimap && (
+                    <div
+                      aria-hidden
+                      style={{
+                        position: 'absolute',
+                        top: CODE_TOP_PADDING_1X * R,
+                        right: 18 * R,
+                        width: 78 * R,
+                        padding: `${12 * R}px ${10 * R}px`,
+                        borderLeft: `${R}px solid rgba(148, 163, 184, 0.08)`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8 * R,
+                        pointerEvents: 'none',
+                        zIndex: 8,
+                      }}
+                    >
+                      {script.lines.map((mLine, mIdx) => {
+                        const mCaret = getSmoothCaretState(mLine, timeSec);
+                        const ratio = Math.min(1, mCaret.typedCount / 42);
+                        const isErrLine =
+                          mLine.gitStatus === 'error' ||
+                          mLine.inlineBadge?.severity === 'error';
+                        const isWarnLine = mLine.gitStatus === 'modified';
+                        const isCurrent = mIdx === activeLineIdx;
+                        const barColor = isErrLine
+                          ? palette.errorRed
+                          : isWarnLine
+                          ? palette.warnAmber
+                          : isCurrent
+                          ? palette.tokens.fn.color
+                          : 'rgba(203, 213, 225, 0.35)';
+
+                        return (
+                          <div
+                            key={`mm-${mLine.id}`}
+                            style={{
+                              height: 6 * R,
+                              display: 'flex',
+                              alignItems: 'center',
+                              paddingLeft: Math.min(18, mLine.indent * 3) * R,
+                              backgroundColor: isCurrent
+                                ? 'rgba(148, 163, 184, 0.14)'
+                                : 'transparent',
+                              borderRadius: 2 * R,
+                            }}
+                          >
+                            <span
+                              style={{
+                                height: 3.5 * R,
+                                width: `${Math.round(ratio * 100)}%`,
+                                borderRadius: 2 * R,
+                                backgroundColor: barColor,
+                                opacity: mCaret.typedCount > 0 ? (isCurrent ? 0.95 : 0.65) : 0,
+                                boxShadow:
+                                  isErrLine && mCaret.typedCount > 0
+                                    ? `0 0 ${6 * R}px ${palette.errorRed}`
+                                    : 'none',
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Bottom Terminal / Problems Drawer (hidden when panelMode === 'none') */}
+                <TerminalPanel
+                  username={props.username}
+                  fileName={props.fileName}
+                  language={props.language}
+                  palette={palette}
+                  logs={script.terminalLogs}
+                  timeSec={timeSec}
+                  revealAtSec={script.terminalRevealSec}
+                  glowIntensity={effectiveGlow}
+                  panelMode={effectivePanelMode}
+                  errorCount={errorCount}
+                  warnCount={warnCount}
+                />
+
+                {/* Live VS Code Status Bar */}
+                {effectiveShowStatusBar && (
+                  <StatusBar
+                    language={props.language}
+                    palette={palette}
+                    activeLine={activeLine.lineNumber}
+                    activeCol={activeLine.indent + activeCaret.typedCount + 1}
+                    errorCount={errorCount}
+                    warnCount={warnCount}
+                    fftBars={audio.bars}
+                    glowIntensity={effectiveGlow}
+                  />
+                )}
+              </div>
+            </AbsoluteFill>
+
+            {/* Optional CRT Phosphor Scanline Overlay (CRT Hacker) */}
+            {effectiveSurfaceFx === 'crt-scanlines' && (
+              <AbsoluteFill
+                style={{
+                  pointerEvents: 'none',
+                  opacity: masterOpacity * 0.42,
+                  backgroundImage:
+                    'repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 3px, rgba(0, 0, 0, 0.42) 4px, rgba(0, 0, 0, 0.42) 6px)',
+                }}
+              />
+            )}
+
+            {/* Optional Subtle 35mm Cinema Film Grain Overlay (Noir Zen / Crimson Crash / Amber Vinyl) */}
+            {effectiveSurfaceFx === 'film-grain' && (
+              <AbsoluteFill
+                style={{
+                  pointerEvents: 'none',
+                  opacity: masterOpacity * 0.06,
+                  backgroundImage:
+                    'repeating-radial-gradient(circle at 20% 30%, rgba(255,255,255,0.22) 0, rgba(0,0,0,0) 2px)',
+                  backgroundSize: '6px 6px',
+                  transform: `translate(${((frame * 17) % 6) - 3}px, ${((frame * 29) % 6) - 3}px)`,
+                }}
+              />
+            )}
+
+            {/* Shallow Depth-of-Field Top/Bottom Cinema Framing */}
+            <AbsoluteFill
+              style={{
+                pointerEvents: 'none',
+                background:
+                  'linear-gradient(to bottom, rgba(3,3,6,0.92) 0%, rgba(3,3,6,0.38) 12%, rgba(3,3,6,0) 27%, rgba(3,3,6,0) 73%, rgba(3,3,6,0.44) 88%, rgba(3,3,6,0.95) 100%)',
+              }}
+            />
+
+            {/* Radial Cinema Vignette */}
+            <AbsoluteFill
+              style={{
+                pointerEvents: 'none',
+                background:
+                  'radial-gradient(ellipse 84% 72% at 50% 50%, transparent 52%, rgba(2, 2, 5, 0.78) 100%)',
+              }}
+            />
+
+            {/* Optional Minimalist Lyric Whisper Subtitle */}
+            {props.showSubtitles && activeLine.lyricSubtitle && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 118,
+                  left: 60,
+                  right: 60,
+                  textAlign: 'center',
+                  fontFamily: "'Inter', sans-serif",
+                  fontSize: 28,
+                  fontWeight: 500,
+                  letterSpacing: '0.03em',
+                  color: 'rgba(226, 232, 240, 0.8)',
+                  textShadow:
+                    '0 4px 22px rgba(0, 0, 0, 0.95), 0 0 18px rgba(192, 132, 252, 0.38)',
+                  opacity: masterOpacity,
+                }}
+              >
+                {activeLine.lyricSubtitle}
+              </div>
+            )}
+
+            {/* Subtle Song Credit Footer (default empty — zero watermark!) */}
+            {props.songCredit && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 46,
+                  left: 0,
+                  right: 0,
+                  textAlign: 'center',
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontSize: 16,
+                  letterSpacing: '0.16em',
+                  color: 'rgba(148, 163, 196, 0.36)',
+                  opacity: masterOpacity,
+                  pointerEvents: 'none',
+                }}
+              >
+                {props.songCredit}
+              </div>
+            )}
+          </AbsoluteFill>
+        );
+      }}
+    </AudioReactiveScene>
+  );
+};

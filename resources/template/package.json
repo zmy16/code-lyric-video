@@ -1,0 +1,29 @@
+{
+  "name": "code-lyric-video-remotion",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Liquid 4K Silk 3D IDE Code Lyric Video Engine (Remotion V3)",
+  "scripts": {
+    "studio": "remotion studio",
+    "dev": "remotion studio",
+    "typecheck": "tsc --noEmit",
+    "render": "remotion render MainComposition out/code-lyric-video.mp4 --codec=h264 --audio-codec=aac --audio-bitrate=320k --crf=13 --pixel-format=yuv420p --color-space=bt709 --concurrency=6",
+    "render:4k": "remotion render MainComposition out/code-lyric-video-4k.mp4 --scale=2 --codec=h264 --audio-codec=aac --audio-bitrate=320k --crf=14 --pixel-format=yuv420p --color-space=bt709 --concurrency=6",
+    "render:alt": "remotion render AltComposition out/code-lyric-video-alt.mp4 --codec=h264 --audio-codec=aac --audio-bitrate=320k --crf=13 --pixel-format=yuv420p --color-space=bt709 --concurrency=6",
+    "render:silent": "remotion render MainComposition out/code-lyric-video-silent.mp4 --codec=h264 --crf=13 --pixel-format=yuv420p --color-space=bt709 --concurrency=6 --props='{\"muteAudio\":true}'"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.290",
+    "@remotion/google-fonts": "^4.0.290",
+    "@remotion/media-utils": "^4.0.290",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.290",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "typescript": "^5.7.3"
+  }
+}
