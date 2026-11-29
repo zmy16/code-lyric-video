@@ -16,7 +16,7 @@ description: >-
   for any song.
 ---
 
-# Code Lyric Video — 10-Style Cinema Pack (V7.1)
+# Code Lyric Video v7.1.0
 
 Creates viral-grade vertical (`1080x1920`, `60fps` Universal Social-HD or `120fps` Master + `60fps` TikTok HD, zero watermark) 3D curved-monitor code-typing lyric videos in Remotion. Ships with **10 distinct, turnkey visual & coding styles**, **automatic mood-to-style detection (always confirmed with the user)**, and **3-tier audio + synced LRC intake** (local lossless library, official `yt-dlp` YouTube link extraction, and free LRCLIB synced lyrics).
 

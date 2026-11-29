@@ -1,4 +1,4 @@
-# code-lyric-video (V7.1 — 10-Style Cinema Pack)
+# code-lyric-video v7.1.0
 
 An AI Agent Skill for **Antigravity, Claude Code, Codex, and Remotion** that generates viral-grade vertical **`1080×1920`** 3D curved-OLED IDE code-typing lyric videos (`60fps` Universal Social-HD anti-compression or `120fps` Master + `60fps` TikTok HD, zero watermark) synced precisely to music.
 
