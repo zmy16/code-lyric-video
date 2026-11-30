@@ -6,6 +6,7 @@ dist/
 *.mp3
 *.flac
 *.wav
+!resources/template/public/sfx/*.wav
 *.skill
 .DS_Store
 Thumbs.db
