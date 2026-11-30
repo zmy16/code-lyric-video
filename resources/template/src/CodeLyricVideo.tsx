@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import {
   AbsoluteFill,
   interpolate,
+  spring,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
@@ -18,6 +19,8 @@ import {
 } from './layout';
 import {
   getAllSfxEvents,
+  getEffectiveBadgeAppearSec,
+  getEffectiveTooltipShowSec,
   getSmoothCaretState,
   simulateGimbalTrack,
   smootherstep,
@@ -26,7 +29,7 @@ import { STYLE_PRESETS } from './presets';
 import { CodeLyricProps } from './schema';
 import { getSongScript } from './song';
 import { THEME_PALETTES } from './themes';
-import { ScriptLine } from './types';
+import { getLinePlainText, ScriptLine } from './types';
 import { IdeChrome } from './components/IdeChrome';
 import { CodeLine } from './components/CodeLine';
 import { AutocompletePopup } from './components/AutocompletePopup';
@@ -169,10 +172,16 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
     let errors = 0;
     let warns = 0;
     for (const l of script.lines) {
-      if (l.squiggle && timeSec >= l.squiggle.appearAtSec) {
+      const sqAt = l.squiggle
+        ? l.preTyped
+          ? l.squiggle.appearAtSec
+          : Math.max(l.squiggle.appearAtSec, l.endSec)
+        : Infinity;
+      const badgeAt = getEffectiveBadgeAppearSec(l);
+      if (l.squiggle && timeSec >= sqAt) {
         if (l.squiggle.severity === 'error') errors++;
         else warns++;
-      } else if (l.inlineBadge && timeSec >= l.inlineBadge.appearAtSec) {
+      } else if (l.inlineBadge && timeSec >= badgeAt) {
         if (l.inlineBadge.severity === 'error') errors++;
         else if (l.inlineBadge.severity === 'warn') warns++;
       }
@@ -180,12 +189,14 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
     return { errorCount: errors, warnCount: warns };
   }, [script.lines, timeSec]);
 
+  const fadeInFrames = Math.max(12, Math.round(0.45 * fps));
+  const fadeOutFrames = Math.max(18, Math.round(0.75 * fps));
   const masterOpacity =
-    interpolate(frame, [0, 28], [0, 1], {
+    interpolate(frame, [0, fadeInFrames], [0, 1], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     }) *
-    interpolate(frame, [durationInFrames - 42, durationInFrames], [1, 0], {
+    interpolate(frame, [durationInFrames - fadeOutFrames, durationInFrames], [1, 0], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
@@ -376,7 +387,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                     );
                   })}
 
-                  {/* Floating IntelliSense Autocomplete Popups (Auto-Clamped inside active camera viewport!) */}
+                  {/* Floating IntelliSense Autocomplete Popups (Static Camera-Anchored Auto-Clamp — ZERO sliding, ZERO clipping!) */}
                   {script.lines.map((line, idx) => {
                     if (!line.autocomplete) return null;
                     const caret = getSmoothCaretState(line, timeSec);
@@ -384,10 +395,23 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                       0,
                       caret.typedCount - line.autocomplete.anchorChar
                     );
+                    if (typedPrefixLen < 1) return null;
                     const popupWidth1x = 345;
-                    const halfVis1x = (width * 0.43) / Math.max(0.65, cam.zoom);
-                    const minLeft1x = cam.x - halfVis1x;
-                    const maxLeft1x = Math.max(minLeft1x, cam.x + halfVis1x - popupWidth1x);
+                    const steadySec = Math.min(
+                      line.autocomplete.acceptAtSec ?? line.autocomplete.hideAtSec,
+                      line.autocomplete.showFromSec + 0.16
+                    );
+                    const steadyFrame = Math.max(
+                      0,
+                      Math.min(
+                        durationInFrames,
+                        Math.round((steadySec - props.timingOffsetSec) * fps)
+                      )
+                    );
+                    const anchorCam = gimbalTrack[steadyFrame] ?? cam;
+                    const halfVis1x = (width * 0.43) / Math.max(0.65, anchorCam.zoom);
+                    const minLeft1x = anchorCam.x - halfVis1x;
+                    const maxLeft1x = Math.max(minLeft1x, anchorCam.x + halfVis1x - popupWidth1x);
                     const rawLeft1x =
                       GUTTER_WIDTH_1X +
                       (line.indent + line.autocomplete.anchorChar) * CHAR_WIDTH_1X -
@@ -417,6 +441,125 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                         topPx={topPx}
                         glowIntensity={effectiveGlow}
                       />
+                    );
+                  })}
+
+                  {/* Hoisted Floating Hover Diagnostic Cards (Top Z-Index, ZERO DOF Blur, ZERO Premature Reveal, ZERO Sliding!) */}
+                  {script.lines.map((line, idx) => {
+                    const tooltipSpec = line.hoverTooltip;
+                    if (!tooltipSpec) return null;
+                    const effectiveShowSec = getEffectiveTooltipShowSec(line);
+                    const effectiveHideSec = Math.max(tooltipSpec.hideAtSec, effectiveShowSec + 0.35);
+                    if (timeSec < effectiveShowSec || timeSec > effectiveHideSec + 0.28) {
+                      return null;
+                    }
+                    const fullText = getLinePlainText(line);
+                    const caret = getSmoothCaretState(line, timeSec);
+                    const isLineComplete =
+                      line.preTyped ||
+                      (caret.typedCount >= fullText.length && caret.overrideText === undefined);
+                    if (!isLineComplete) return null;
+
+                    const tooltipEnter =
+                      spring({
+                        frame: Math.max(0, Math.round((timeSec - effectiveShowSec) * fps)),
+                        fps,
+                        config: { damping: 20, stiffness: 185, mass: 0.85 },
+                      }) *
+                      interpolate(
+                        timeSec,
+                        [effectiveHideSec, effectiveHideSec + 0.22],
+                        [1, 0],
+                        { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+                      );
+                    if (tooltipEnter <= 0.02) return null;
+
+                    const tooltipBoxWidth1x = 420;
+                    const steadySec = Math.min(effectiveHideSec, effectiveShowSec + 0.14);
+                    const steadyFrame = Math.max(
+                      0,
+                      Math.min(
+                        durationInFrames,
+                        Math.round((steadySec - props.timingOffsetSec) * fps)
+                      )
+                    );
+                    const anchorCam = gimbalTrack[steadyFrame] ?? cam;
+                    const halfVis1x = (width * 0.43) / Math.max(0.65, anchorCam.zoom);
+                    const minStageX = anchorCam.x - halfVis1x;
+                    const maxStageX = Math.max(minStageX, anchorCam.x + halfVis1x - tooltipBoxWidth1x);
+                    const rawStageX =
+                      GUTTER_WIDTH_1X +
+                      (line.indent + tooltipSpec.anchorChar) * CHAR_WIDTH_1X;
+                    const clampedStageX = Math.max(
+                      24,
+                      Math.min(
+                        STAGE_WIDTH_1X - tooltipBoxWidth1x - 20,
+                        Math.max(minStageX, Math.min(maxStageX, rawStageX))
+                      )
+                    );
+                    const topPx =
+                      (CODE_TOP_PADDING_1X +
+                        idx * LINE_HEIGHT_1X +
+                        10 +
+                        Math.round(FONT_SIZE_1X * 1.24) +
+                        14) *
+                      R;
+
+                    return (
+                      <div
+                        key={`tt-${line.id}`}
+                        style={{
+                          position: 'absolute',
+                          left: clampedStageX * R,
+                          top: topPx,
+                          padding: `${10 * R}px ${16 * R}px`,
+                          borderRadius: 10 * R,
+                          backgroundColor: 'rgba(14, 14, 26, 0.96)',
+                          border: `${R}px solid ${
+                            tooltipSpec.severity === 'error'
+                              ? palette.errorBorder
+                              : tooltipSpec.severity === 'warn'
+                              ? palette.warnBorder
+                              : 'rgba(56, 189, 248, 0.45)'
+                          }`,
+                          boxShadow: `0 ${16 * R}px ${40 * R}px rgba(0, 0, 0, 0.82), 0 0 ${Math.round(
+                            20 * R * effectiveGlow
+                          )}px rgba(255, 59, 92, 0.2)`,
+                          opacity: tooltipEnter,
+                          transform: `translateY(${interpolate(tooltipEnter, [0, 1], [-8 * R, 0])}px)`,
+                          zIndex: 42,
+                          whiteSpace: 'normal',
+                          fontFamily: "'JetBrains Mono', monospace",
+                          minWidth: 330 * R,
+                          maxWidth: 440 * R,
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: 13 * R,
+                            fontWeight: 700,
+                            color:
+                              tooltipSpec.severity === 'error'
+                                ? '#ff6b86'
+                                : tooltipSpec.severity === 'warn'
+                                ? '#fcd34d'
+                                : '#38e8ff',
+                            marginBottom: 4 * R,
+                          }}
+                        >
+                          {tooltipSpec.title}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 13 * R,
+                            lineHeight: 1.45,
+                            color: 'rgba(218, 226, 250, 0.82)',
+                          }}
+                        >
+                          {tooltipSpec.body}
+                        </div>
+                      </div>
                     );
                   })}
 

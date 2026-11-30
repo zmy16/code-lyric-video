@@ -1,6 +1,10 @@
 import React from 'react';
 import { interpolate, spring } from 'remotion';
-import { computeAutoCloseSuffix, smootherstep } from '../gimbal';
+import {
+  computeAutoCloseSuffix,
+  getEffectiveBadgeAppearSec,
+  smootherstep,
+} from '../gimbal';
 import {
   CHAR_WIDTH_1X,
   FONT_SIZE_1X,
@@ -167,8 +171,8 @@ export const CodeLine: React.FC<CodeLineProps> = ({
 
   const activeTypedText = visibleChars.map((c) => c.char).join('');
   const autoCloseSuffix =
-    autoCloseBrackets && !line.preTyped && activeWeight > 0.15 && !overrideText
-      ? computeAutoCloseSuffix(fullText, activeTypedText)
+    autoCloseBrackets && !line.preTyped && activeWeight > 0.15
+      ? computeAutoCloseSuffix(fullText, activeTypedText, overrideText !== undefined)
       : '';
 
   const activeKind =
@@ -195,28 +199,33 @@ export const CodeLine: React.FC<CodeLineProps> = ({
 
   const effectiveGlow = glowIntensity * (1 + bassEnergy * 0.16 + vocalEnergy * 0.18);
 
-  const squiggleProgress = line.squiggle
-    ? interpolate(
-        timeSec,
-        [line.squiggle.appearAtSec, line.squiggle.appearAtSec + 0.35],
-        [0, 1],
-        { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
-      )
+  const isLineComplete = line.preTyped || (typedCount >= fullText.length && overrideText === undefined);
+  const squiggleVisibleChars = line.squiggle
+    ? Math.max(0, Math.min(line.squiggle.endChar, typedCount) - line.squiggle.startChar)
     : 0;
+  const squiggleProgress =
+    line.squiggle && squiggleVisibleChars > 0
+      ? interpolate(
+          timeSec,
+          [line.squiggle.appearAtSec, line.squiggle.appearAtSec + 0.24],
+          [0, 1],
+          { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+        )
+      : 0;
 
   const squiggleFullWidth = line.squiggle
-    ? Math.max(18 * R, (line.squiggle.endChar - line.squiggle.startChar) * CHAR_WIDTH)
+    ? Math.max(0, squiggleVisibleChars * CHAR_WIDTH)
     : 0;
 
-  const badgeEnter = line.inlineBadge
-    ? timeSec >= line.inlineBadge.appearAtSec
+  const effectiveBadgeAppearSec = getEffectiveBadgeAppearSec(line);
+  const badgeEnter =
+    line.inlineBadge && isLineComplete && timeSec >= effectiveBadgeAppearSec
       ? spring({
-          frame: Math.max(0, Math.round((timeSec - line.inlineBadge.appearAtSec) * fps)),
+          frame: Math.max(0, Math.round((timeSec - effectiveBadgeAppearSec) * fps)),
           fps,
           config: { damping: 20, stiffness: 170, mass: 0.9 },
         })
-      : 0
-    : 0;
+      : 0;
 
   const badgeText =
     line.inlineBadge?.text === '__CLOCK__'
@@ -252,26 +261,6 @@ export const CodeLine: React.FC<CodeLineProps> = ({
 
   const guideCount = Math.floor(line.indent / 2);
   const textLineHeight = Math.round(FONT_SIZE * 1.24);
-
-  const tooltipSpec = line.hoverTooltip;
-  const showTooltip =
-    tooltipSpec &&
-    timeSec >= tooltipSpec.showFromSec &&
-    timeSec <= tooltipSpec.hideAtSec + 0.28;
-  const tooltipEnter =
-    tooltipSpec && showTooltip
-      ? spring({
-          frame: Math.max(0, Math.round((timeSec - tooltipSpec.showFromSec) * fps)),
-          fps,
-          config: { damping: 20, stiffness: 185, mass: 0.85 },
-        }) *
-        interpolate(
-          timeSec,
-          [tooltipSpec.hideAtSec, tooltipSpec.hideAtSec + 0.22],
-          [1, 0],
-          { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
-        )
-      : 0;
 
   // Per-character soft 48ms keystroke emergence (whole glyph appears softly — real human typing!)
   const keystrokeFadeSec = 0.048;
@@ -397,13 +386,18 @@ export const CodeLine: React.FC<CodeLineProps> = ({
           />
         ))}
 
-        {/* Optional VS Code Word Selection / Occurrence Highlight Boxes (e.g. highlighting `you`) */}
+        {/* Optional VS Code Word Selection / Occurrence Highlight Boxes (NEVER draws over untyped air!) */}
         {line.highlightSpans &&
+          overrideText === undefined &&
           line.highlightSpans.map((span, sIdx) => {
+            const spanLastIdx = Math.max(0, Math.min(fullText.length - 1, span.endChar - 1));
+            const effectiveHlStart = line.preTyped
+              ? span.appearAtSec
+              : Math.max(span.appearAtSec, (keystrokeTimes[spanLastIdx] ?? line.endSec) + 0.03);
             const hlEnter =
-              timeSec >= span.appearAtSec
+              typedCount >= span.endChar && timeSec >= effectiveHlStart
                 ? spring({
-                    frame: Math.max(0, Math.round((timeSec - span.appearAtSec) * fps)),
+                    frame: Math.max(0, Math.round((timeSec - effectiveHlStart) * fps)),
                     fps,
                     config: { damping: 20, stiffness: 190, mass: 0.8 },
                   })
@@ -519,7 +513,7 @@ export const CodeLine: React.FC<CodeLineProps> = ({
             aria-hidden
             style={{
               position: 'absolute',
-              left: indentPx + Math.max(caretLocalPx, visibleChars.length * CHAR_WIDTH) + 5 * R,
+              left: indentPx + Math.max(caretLocalPx, visibleChars.length * CHAR_WIDTH) + 9 * R,
               top: 0,
               height: textLineHeight,
               display: 'inline-flex',
@@ -654,8 +648,8 @@ export const CodeLine: React.FC<CodeLineProps> = ({
           </div>
         )}
 
-        {/* Wavy Diagnostic Squiggle Underline */}
-        {line.squiggle && squiggleProgress > 0.01 && (
+        {/* Wavy Diagnostic Squiggle Underline (strictly clamped to typed chars — NEVER extends past caret!) */}
+        {line.squiggle && squiggleProgress > 0.01 && squiggleFullWidth > 0 && (
           <div
             style={{
               position: 'absolute',
@@ -693,80 +687,6 @@ export const CodeLine: React.FC<CodeLineProps> = ({
             </svg>
           </div>
         )}
-
-        {/* Floating Hover Diagnostic Card (Auto-Clamped inside active camera viewport — NEVER clips!) */}
-        {tooltipSpec && tooltipEnter > 0.02 && (() => {
-          const tooltipBoxWidth1x = 420;
-          const halfVis1x = (viewportWidth * 0.43) / Math.max(0.65, camZoom);
-          const minStageX = camX - halfVis1x;
-          const maxStageX = Math.max(minStageX, camX + halfVis1x - tooltipBoxWidth1x);
-          const rawStageX =
-            GUTTER_WIDTH_1X +
-            (line.indent + tooltipSpec.anchorChar) * CHAR_WIDTH_1X +
-            40;
-          const clampedStageX = Math.max(
-            24,
-            Math.min(
-              STAGE_WIDTH_1X - tooltipBoxWidth1x - 20,
-              Math.max(minStageX, Math.min(maxStageX, rawStageX))
-            )
-          );
-          const clampedLocalLeftPx = (clampedStageX - GUTTER_WIDTH_1X) * R;
-          return (
-            <div
-              style={{
-                position: 'absolute',
-                left: clampedLocalLeftPx,
-                top: textLineHeight + 14 * R,
-              padding: `${10 * R}px ${16 * R}px`,
-              borderRadius: 10 * R,
-              backgroundColor: 'rgba(14, 14, 26, 0.96)',
-              border: `${R}px solid ${
-                tooltipSpec.severity === 'error'
-                  ? palette.errorBorder
-                  : tooltipSpec.severity === 'warn'
-                  ? palette.warnBorder
-                  : 'rgba(56, 189, 248, 0.45)'
-              }`,
-              boxShadow: `0 ${16 * R}px ${40 * R}px rgba(0, 0, 0, 0.82), 0 0 ${Math.round(
-                20 * R * effectiveGlow
-              )}px rgba(255, 59, 92, 0.2)`,
-              opacity: tooltipEnter,
-              transform: `translateY(${interpolate(tooltipEnter, [0, 1], [-8 * R, 0])}px)`,
-              zIndex: 35,
-              whiteSpace: 'normal',
-              minWidth: 330 * R,
-              maxWidth: 440 * R,
-              pointerEvents: 'none',
-            }}
-          >
-            <div
-              style={{
-                fontSize: 13 * R,
-                fontWeight: 700,
-                color:
-                  tooltipSpec.severity === 'error'
-                    ? '#ff6b86'
-                    : tooltipSpec.severity === 'warn'
-                    ? '#fcd34d'
-                    : '#38e8ff',
-                marginBottom: 4 * R,
-              }}
-            >
-              {tooltipSpec.title}
-            </div>
-            <div
-              style={{
-                fontSize: 13 * R,
-                lineHeight: 1.45,
-                color: 'rgba(218, 226, 250, 0.82)',
-              }}
-            >
-              {tooltipSpec.body}
-            </div>
-          </div>
-          );
-        })()}
 
         {/* Signature Glossy Wet-Screen Reflection directly synced to each typed character */}
         {lineReflectionOpacity > 0.01 && visibleChars.length > 0 && (

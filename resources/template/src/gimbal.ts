@@ -24,6 +24,24 @@ export interface CameraPose {
   tiltZ: number;
 }
 
+/**
+ * Single source of truth for diagnostic reveal times:
+ * guarantees inline badges & hover diagnostic cards NEVER appear while the line is still being typed!
+ */
+export function getEffectiveBadgeAppearSec(line: ScriptLine): number {
+  if (!line.inlineBadge) return Infinity;
+  return line.preTyped
+    ? line.inlineBadge.appearAtSec
+    : Math.max(line.inlineBadge.appearAtSec, line.endSec + 0.03);
+}
+
+export function getEffectiveTooltipShowSec(line: ScriptLine): number {
+  if (!line.hoverTooltip) return Infinity;
+  return line.preTyped
+    ? line.hoverTooltip.showFromSec
+    : Math.max(line.hoverTooltip.showFromSec, line.endSec + 0.05);
+}
+
 /** Quintic smootherstep: C2 continuous (zero velocity AND zero acceleration at endpoints) */
 export function smootherstep(u: number): number {
   const c = Math.max(0, Math.min(1, u));
@@ -141,6 +159,8 @@ interface TypoTimeline {
   tBackStart: number;
   tBackEnd: number;
   finalKeystrokeTimes: number[];
+  /** Exact keystroke timestamps for prefix + temporary wrongText so wrong chars animate cleanly without stuck sheen! */
+  wrongKeystrokeTimes: number[];
 }
 
 function buildTypoTimeline(line: ScriptLine): TypoTimeline {
@@ -164,6 +184,7 @@ function buildTypoTimeline(line: ScriptLine): TypoTimeline {
 
   const events: TypoTimeline['events'] = [];
   const finalKeystrokeTimes: number[] = new Array(total).fill(line.startSec);
+  const wrongKeystrokeTimes: number[] = new Array(safeAt + wrongLen).fill(line.startSec);
 
   // 1. Prefix
   for (let i = 0; i < safeAt; i++) {
@@ -171,6 +192,7 @@ function buildTypoTimeline(line: ScriptLine): TypoTimeline {
     const t = line.startSec + u * Math.max(0.02, tPrefixEnd - line.startSec);
     events.push({ t, pos: i + 1, wrongCount: 0, kind: i % 2 === 0 ? 'key1' : 'key2' });
     finalKeystrokeTimes[i] = t;
+    wrongKeystrokeTimes[i] = t;
   }
 
   // 2. Wrong text
@@ -183,6 +205,7 @@ function buildTypoTimeline(line: ScriptLine): TypoTimeline {
       wrongCount: w + 1,
       kind: (safeAt + w) % 2 === 0 ? 'key1' : 'key2',
     });
+    wrongKeystrokeTimes[safeAt + w] = t;
   }
 
   // 3. Rapid Backspace deleting wrongText
@@ -211,16 +234,22 @@ function buildTypoTimeline(line: ScriptLine): TypoTimeline {
     finalKeystrokeTimes[safeAt + s] = t;
   }
 
-  return { events, safeAt, tBackStart, tBackEnd, finalKeystrokeTimes };
+  return { events, safeAt, tBackStart, tBackEnd, finalKeystrokeTimes, wrongKeystrokeTimes };
 }
 
 /**
  * Computes realistic VS Code auto-closing ghost bracket/quote suffix (e.g. `")`, `))`)
  * for unclosed pairs in `typedText` that are actually closed later in `fullText`.
  */
-export function computeAutoCloseSuffix(fullText: string, typedText: string): string {
-  if (!typedText || typedText.length >= fullText.length) return '';
-  const remainder = fullText.slice(typedText.length);
+export function computeAutoCloseSuffix(
+  fullText: string,
+  typedText: string,
+  isOverride = false
+): string {
+  if (!typedText || (!isOverride && typedText.length >= fullText.length)) return '';
+  const remainder = isOverride
+    ? fullText.slice(Math.min(typedText.length, Math.max(0, fullText.length - 6)))
+    : fullText.slice(typedText.length);
   const stack: string[] = [];
   let inDouble = false;
 
@@ -402,7 +431,7 @@ export function getSmoothCaretState(
 
     return {
       typedCount: curTarget,
-      keystrokeTimes: tl.finalKeystrokeTimes,
+      keystrokeTimes: inWrongPhase ? tl.wrongKeystrokeTimes : tl.finalKeystrokeTimes,
       caretPos: Math.max(0, pos),
       caretVel: Math.abs(vel),
       cameraFloat,
@@ -684,10 +713,11 @@ function computeLinePose(
   const tiltY = styled.tiltY;
   const tiltZ = styled.tiltZ;
 
-  if (line.inlineBadge && timeSec >= line.inlineBadge.appearAtSec - 0.18) {
+  const badgeAppearSec = getEffectiveBadgeAppearSec(line);
+  if (line.inlineBadge && timeSec >= badgeAppearSec - 0.18) {
     const rawBadge = interpolate(
       timeSec,
-      [line.inlineBadge.appearAtSec - 0.18, line.inlineBadge.appearAtSec + 0.35],
+      [badgeAppearSec - 0.18, badgeAppearSec + 0.35],
       [0, 1],
       { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
     );
@@ -723,26 +753,27 @@ function computeLinePose(
     targetY += 54 * ac;
   }
 
+  const tooltipShowSec = getEffectiveTooltipShowSec(line);
   if (
     line.hoverTooltip &&
-    timeSec >= line.hoverTooltip.showFromSec - 0.25 &&
-    timeSec <= line.hoverTooltip.hideAtSec + 0.35
+    timeSec >= tooltipShowSec - 0.22 &&
+    timeSec <= line.hoverTooltip.hideAtSec + 0.32
   ) {
     const inF = interpolate(
       timeSec,
-      [line.hoverTooltip.showFromSec - 0.25, line.hoverTooltip.showFromSec + 0.3],
+      [tooltipShowSec - 0.22, tooltipShowSec + 0.22],
       [0, 1],
       { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
     );
     const outF = interpolate(
       timeSec,
-      [line.hoverTooltip.hideAtSec - 0.15, line.hoverTooltip.hideAtSec + 0.35],
+      [line.hoverTooltip.hideAtSec - 0.12, line.hoverTooltip.hideAtSec + 0.32],
       [1, 0],
       { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
     );
     const tt = smootherstep(Math.min(inF, outF));
-    zoom = zoom * (1 - tt) + Math.min(zoom, 1.88) * tt;
-    targetY += 42 * tt;
+    zoom = zoom * (1 - tt) + Math.min(zoom, 1.72) * tt;
+    targetY += 46 * tt;
   }
 
   return { x: targetX, y: targetY, zoom, tiltX, tiltY, tiltZ };
@@ -801,10 +832,10 @@ function sampleContinuousTarget(
       holdUntil = Math.max(holdUntil, curr.autocomplete.hideAtSec + 0.15);
     }
     if (curr.inlineBadge) {
-      holdUntil = Math.max(holdUntil, curr.inlineBadge.appearAtSec + 0.28);
+      holdUntil = Math.max(holdUntil, getEffectiveBadgeAppearSec(curr) + 0.26);
     }
     if (curr.hoverTooltip) {
-      holdUntil = Math.max(holdUntil, curr.hoverTooltip.hideAtSec - 0.08);
+      holdUntil = Math.max(holdUntil, curr.hoverTooltip.hideAtSec - 0.04);
     }
 
     // Exact endpoint at next.startSec guarantees pos(t-) === pos(t+) to 15 decimals (zero seam!).

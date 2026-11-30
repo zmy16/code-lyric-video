@@ -94,8 +94,9 @@ const RealAudioWrapper: React.FC<{
   };
 
   if (audioData) {
-    // 9-frame Gaussian temporal smoothing kernel eliminates raw per-frame FFT strobing/jitter
-    const offsets = [-6, -4, -2, -1, 0, 1, 2, 4, 6];
+    // Time-consistent 9-tap Gaussian temporal smoothing kernel (scales identically across 60fps & 120fps)
+    const fpsScale = fps / 60;
+    const offsets = [-6, -4, -2, -1, 0, 1, 2, 4, 6].map((o) => Math.round(o * fpsScale));
     const weights = [0.04, 0.09, 0.14, 0.17, 0.22, 0.17, 0.14, 0.09, 0.04];
     let wSum = 0;
     let bassAcc = 0;
