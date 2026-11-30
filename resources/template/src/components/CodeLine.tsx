@@ -1,12 +1,13 @@
 import React from 'react';
 import { interpolate, spring } from 'remotion';
-import { smootherstep } from '../gimbal';
+import { computeAutoCloseSuffix, smootherstep } from '../gimbal';
 import {
   CHAR_WIDTH_1X,
   FONT_SIZE_1X,
   GUTTER_WIDTH_1X,
   LINE_HEIGHT_1X,
   R,
+  STAGE_WIDTH_1X,
 } from '../layout';
 import { makeTokenShadow, ThemePalette } from '../themes';
 import { CodeToken, getLinePlainText, ScriptLine, TokenKind } from '../types';
@@ -38,6 +39,16 @@ interface CodeLineProps {
   showGitGutter: boolean;
   chromaticBoost: number;
   clockBadge: string;
+  /** Optional viral Typo + Backspace text override */
+  overrideText?: string;
+  wrongCharStart?: number;
+  isBackspacing?: boolean;
+  /** Render translucent VS Code auto-closing pairs (e.g. `")`, `))`) right of the caret */
+  autoCloseBrackets?: boolean;
+  /** Active camera X & zoom in 1x stage coords for automatic anti-clipping tooltip clamping */
+  camX?: number;
+  camZoom?: number;
+  viewportWidth?: number;
 }
 
 interface CharItem {
@@ -111,6 +122,13 @@ export const CodeLine: React.FC<CodeLineProps> = ({
   showGitGutter,
   chromaticBoost,
   clockBadge,
+  overrideText,
+  wrongCharStart = -1,
+  isBackspacing = false,
+  autoCloseBrackets = true,
+  camX = STAGE_WIDTH_1X * 0.5,
+  camZoom = 1,
+  viewportWidth = 1080,
 }) => {
   if (!hasStarted && !line.preTyped && activeWeight <= 0.01) {
     return (
@@ -126,16 +144,42 @@ export const CodeLine: React.FC<CodeLineProps> = ({
   }
 
   const fullText = getLinePlainText(line);
+  const maxWidthPx = Math.max(fullText.length, overrideText?.length ?? 0) * CHAR_WIDTH;
   const fullWidthPx = fullText.length * CHAR_WIDTH;
   const indentPx = line.indent * CHAR_WIDTH;
 
-  const visibleChars = flattenVisibleChars(line.tokens, typedCount);
-  const activeKind = getTokenKindAtCount(line.tokens, typedCount);
+  const baseVisibleChars = flattenVisibleChars(line.tokens, typedCount);
+  const visibleChars: Array<CharItem & { isWrong?: boolean }> =
+    overrideText !== undefined && wrongCharStart >= 0
+      ? [
+          ...flattenVisibleChars(line.tokens, Math.min(wrongCharStart, overrideText.length)),
+          ...overrideText
+            .slice(wrongCharStart)
+            .split('')
+            .map((ch, idx) => ({
+              char: ch,
+              kind: 'errorText' as TokenKind,
+              index: wrongCharStart + idx,
+              isWrong: true,
+            })),
+        ]
+      : baseVisibleChars;
+
+  const activeTypedText = visibleChars.map((c) => c.char).join('');
+  const autoCloseSuffix =
+    autoCloseBrackets && !line.preTyped && activeWeight > 0.15 && !overrideText
+      ? computeAutoCloseSuffix(fullText, activeTypedText)
+      : '';
+
+  const activeKind =
+    overrideText !== undefined && wrongCharStart >= 0 && overrideText.length > wrongCharStart
+      ? 'errorText'
+      : getTokenKindAtCount(line.tokens, typedCount);
   const caretColor = palette.tokens[activeKind]?.color ?? '#ffc857';
   const caretGlow = palette.tokens[activeKind]?.glow ?? 'rgba(255, 200, 87, 0.85)';
 
   // VS Code Smooth Caret position (crisp ~70ms critically-damped glide per keystroke, then clean rest!)
-  const caretLocalPx = Math.max(0, Math.min(fullWidthPx, caretPos * CHAR_WIDTH));
+  const caretLocalPx = Math.max(0, Math.min(maxWidthPx, caretPos * CHAR_WIDTH));
 
   const isRecentlyTyping =
     !line.preTyped && timeSec >= line.startSec && timeSec <= line.endSec + 0.15;
@@ -445,7 +489,13 @@ export const CodeLine: React.FC<CodeLineProps> = ({
                   key={item.index}
                   style={{
                     color: tokColor,
-                    opacity: 0.25 + 0.75 * appear,
+                    opacity: item.isWrong
+                      ? isBackspacing
+                        ? 0.72
+                        : 0.92
+                      : 0.25 + 0.75 * appear,
+                    textDecoration: item.isWrong ? 'line-through' : 'none',
+                    textDecorationColor: item.isWrong ? 'rgba(255, 59, 92, 0.55)' : undefined,
                     textShadow:
                       sheen > 0.05
                         ? `${baseShadow}, 0 0 ${Math.round(
@@ -459,6 +509,27 @@ export const CodeLine: React.FC<CodeLineProps> = ({
                 </span>
               );
             })}
+          </div>
+        )}
+
+        {/* Authentic VS Code Auto-Closing Bracket / Quote Ghost Pairs right after the Caret */}
+        {autoCloseSuffix.length > 0 && (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: indentPx + Math.max(caretLocalPx, visibleChars.length * CHAR_WIDTH) + 5 * R,
+              top: 0,
+              height: textLineHeight,
+              display: 'inline-flex',
+              alignItems: 'center',
+              color: palette.tokens.punct.color,
+              opacity: 0.44 * activeWeight,
+              pointerEvents: 'none',
+              zIndex: 3,
+            }}
+          >
+            {autoCloseSuffix}
           </div>
         )}
 
@@ -622,13 +693,30 @@ export const CodeLine: React.FC<CodeLineProps> = ({
           </div>
         )}
 
-        {/* Floating Hover Diagnostic Card */}
-        {tooltipSpec && tooltipEnter > 0.02 && (
-          <div
-            style={{
-              position: 'absolute',
-              left: indentPx + tooltipSpec.anchorChar * CHAR_WIDTH + 96 * R,
-              top: textLineHeight + 14 * R,
+        {/* Floating Hover Diagnostic Card (Auto-Clamped inside active camera viewport — NEVER clips!) */}
+        {tooltipSpec && tooltipEnter > 0.02 && (() => {
+          const tooltipBoxWidth1x = 420;
+          const halfVis1x = (viewportWidth * 0.43) / Math.max(0.65, camZoom);
+          const minStageX = camX - halfVis1x;
+          const maxStageX = Math.max(minStageX, camX + halfVis1x - tooltipBoxWidth1x);
+          const rawStageX =
+            GUTTER_WIDTH_1X +
+            (line.indent + tooltipSpec.anchorChar) * CHAR_WIDTH_1X +
+            40;
+          const clampedStageX = Math.max(
+            24,
+            Math.min(
+              STAGE_WIDTH_1X - tooltipBoxWidth1x - 20,
+              Math.max(minStageX, Math.min(maxStageX, rawStageX))
+            )
+          );
+          const clampedLocalLeftPx = (clampedStageX - GUTTER_WIDTH_1X) * R;
+          return (
+            <div
+              style={{
+                position: 'absolute',
+                left: clampedLocalLeftPx,
+                top: textLineHeight + 14 * R,
               padding: `${10 * R}px ${16 * R}px`,
               borderRadius: 10 * R,
               backgroundColor: 'rgba(14, 14, 26, 0.96)',
@@ -676,7 +764,8 @@ export const CodeLine: React.FC<CodeLineProps> = ({
               {tooltipSpec.body}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* Signature Glossy Wet-Screen Reflection directly synced to each typed character */}
         {lineReflectionOpacity > 0.01 && visibleChars.length > 0 && (

@@ -1,6 +1,14 @@
 import React from 'react';
-import { Audio, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import {
+  Audio,
+  Sequence,
+  interpolate,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
 import { useAudioData, visualizeAudio } from '@remotion/media-utils';
+import { SfxEvent } from '../types';
 
 export interface AudioMetrics {
   /** Temporally smoothed low-end bass envelope (0..1) — zero 60Hz jitter */
@@ -16,15 +24,63 @@ interface AudioReactiveSceneProps {
   audioStartSec: number;
   muteAudio: boolean;
   audioVolume: number;
+  typingSfxVolume?: number;
+  sfxEvents?: SfxEvent[];
   children: (metrics: AudioMetrics) => React.ReactNode;
 }
+
+const SFX_FILES: Record<SfxEvent['kind'], string> = {
+  key1: 'sfx/key-1.wav',
+  key2: 'sfx/key-2.wav',
+  enter: 'sfx/key-enter.wav',
+  backspace: 'sfx/key-back.wav',
+};
+
+const TypingSfxLayer: React.FC<{
+  sfxEvents: SfxEvent[];
+  volume: number;
+}> = ({ sfxEvents, volume }) => {
+  const { fps, durationInFrames } = useVideoConfig();
+  if (volume <= 0.005 || sfxEvents.length === 0) return null;
+
+  const clipFrames = Math.max(4, Math.round(0.11 * fps));
+
+  return (
+    <>
+      {sfxEvents.map((ev, idx) => {
+        const fromFrame = Math.round(ev.timeSec * fps);
+        if (fromFrame < 0 || fromFrame >= durationInFrames - 2) return null;
+        const mult =
+          ev.kind === 'enter' ? 1.25 : ev.kind === 'backspace' ? 0.85 : 1.0;
+        return (
+          <Sequence
+            key={`sfx-${idx}-${fromFrame}`}
+            from={fromFrame}
+            durationInFrames={Math.min(clipFrames, durationInFrames - fromFrame)}
+          >
+            <Audio src={staticFile(SFX_FILES[ev.kind])} volume={volume * mult} />
+          </Sequence>
+        );
+      })}
+    </>
+  );
+};
 
 const RealAudioWrapper: React.FC<{
   audioFile: string;
   audioStartSec: number;
   audioVolume: number;
+  typingSfxVolume: number;
+  sfxEvents: SfxEvent[];
   children: (metrics: AudioMetrics) => React.ReactNode;
-}> = ({ audioFile, audioStartSec, audioVolume, children }) => {
+}> = ({
+  audioFile,
+  audioStartSec,
+  audioVolume,
+  typingSfxVolume,
+  sfxEvents,
+  children,
+}) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   const src = staticFile(audioFile);
@@ -96,14 +152,18 @@ const RealAudioWrapper: React.FC<{
           return audioVolume * fadeIn * fadeOut;
         }}
       />
+      <TypingSfxLayer sfxEvents={sfxEvents} volume={typingSfxVolume} />
       {children(metrics)}
     </>
   );
 };
 
 const FallbackPulseWrapper: React.FC<{
+  typingSfxVolume: number;
+  sfxEvents: SfxEvent[];
+  muteAudio: boolean;
   children: (metrics: AudioMetrics) => React.ReactNode;
-}> = ({ children }) => {
+}> = ({ typingSfxVolume, sfxEvents, muteAudio, children }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
@@ -113,7 +173,12 @@ const FallbackPulseWrapper: React.FC<{
     const wave = 0.28 + 0.45 * Math.abs(Math.sin(t * (2.0 + i * 0.4) + i * 0.9));
     return Math.min(1, wave * (0.7 + bass * 0.6));
   });
-  return <>{children({ bass, vocal, bars })}</>;
+  return (
+    <>
+      {!muteAudio && <TypingSfxLayer sfxEvents={sfxEvents} volume={typingSfxVolume} />}
+      {children({ bass, vocal, bars })}
+    </>
+  );
 };
 
 export const AudioReactiveScene: React.FC<AudioReactiveSceneProps> = ({
@@ -121,6 +186,8 @@ export const AudioReactiveScene: React.FC<AudioReactiveSceneProps> = ({
   audioStartSec,
   muteAudio,
   audioVolume,
+  typingSfxVolume = 0,
+  sfxEvents = [],
   children,
 }) => {
   const trimmed = audioFile.trim();
@@ -130,10 +197,20 @@ export const AudioReactiveScene: React.FC<AudioReactiveSceneProps> = ({
         audioFile={trimmed}
         audioStartSec={audioStartSec}
         audioVolume={audioVolume}
+        typingSfxVolume={typingSfxVolume}
+        sfxEvents={sfxEvents}
       >
         {children}
       </RealAudioWrapper>
     );
   }
-  return <FallbackPulseWrapper>{children}</FallbackPulseWrapper>;
+  return (
+    <FallbackPulseWrapper
+      typingSfxVolume={typingSfxVolume}
+      sfxEvents={sfxEvents}
+      muteAudio={muteAudio}
+    >
+      {children}
+    </FallbackPulseWrapper>
+  );
 };

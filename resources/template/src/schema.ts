@@ -78,6 +78,9 @@ export const CodeLyricPropsSchema = z.object({
   cameraTilt: z.number().min(0).max(1.6).step(0.05).describe('Intensitas sudut 3D kamera'),
   dofStrength: z.number().min(0).max(2.0).step(0.05).describe('Intensitas blur sinematik f/1.4 (0 = tajam semua)'),
   chromaticBoost: z.number().min(0).max(2.0).step(0.05).describe('Intensitas anamorphic flare saat klimaks'),
+  targetFps: z.enum(['60', '120']).describe('Frame rate render: 60 (Social-HD) atau 120 (Master)'),
+  autoCloseBrackets: z.boolean().describe('Auto-closing brackets & quotes seperti VS Code asli'),
+  typingSfxVolume: z.number().min(0).max(0.5).step(0.02).describe('Volume klik keyboard mekanikal (0 = off, 0.12 = lembut)'),
   showSubtitles: z.boolean().describe('Tampilkan bisikan lirik kecil di bawah frame'),
   clockBadge: z.string().max(12).describe('Jam tengah malam (contoh: 03:26, kosongkan jika tidak perlu)'),
 });

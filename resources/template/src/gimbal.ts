@@ -11,6 +11,7 @@ import {
   CameraStyleId,
   getLinePlainText,
   ScriptLine,
+  SfxEvent,
   SongScript,
 } from './types';
 
@@ -116,23 +117,220 @@ export function getKeystrokeSchedule(line: ScriptLine): number[] {
 }
 
 export interface SmoothCaretState {
-  /** Number of characters whose keystroke has fired (integer 0..total) */
+  /** Number of characters currently visible on screen */
   typedCount: number;
-  /** Keystroke trigger times for each character */
+  /** Keystroke trigger times for each visible character */
   keystrokeTimes: number[];
   /** VS Code `cursorSmoothCaretAnimation` critically-damped caret position (in chars) */
   caretPos: number;
-  /** Instantaneous caret glide velocity (chars/sec) for subtle motion-blur ghost during the ~70ms dart */
+  /** Instantaneous caret glide velocity (chars/sec) for subtle motion-blur ghost */
   caretVel: number;
   /** Continuous smooth float (0..total) for ultra-silky camera gimbal tracking */
   cameraFloat: number;
+  /** Non-undefined ONLY during a viral typo+backspace moment (prefix + temporary wrong chars) */
+  overrideText?: string;
+  /** Character index where temporary wrongText starts inside overrideText */
+  wrongCharStart: number;
+  /** True while rapidly backspacing wrongText */
+  isBackspacing: boolean;
+}
+
+interface TypoTimeline {
+  events: Array<{ t: number; pos: number; wrongCount: number; kind: SfxEvent['kind'] }>;
+  safeAt: number;
+  tBackStart: number;
+  tBackEnd: number;
+  finalKeystrokeTimes: number[];
+}
+
+function buildTypoTimeline(line: ScriptLine): TypoTimeline {
+  const fullText = getLinePlainText(line);
+  const total = fullText.length;
+  const typo = line.typo!;
+  const safeAt = Math.max(0, Math.min(total, typo.atChar));
+  const wrongLen = typo.wrongText.length;
+  const suffixLen = total - safeAt;
+
+  const totalDur = Math.max(0.5, line.endSec - line.startSec);
+  const effPause = Math.min(typo.pauseSec ?? 0.34, totalDur * 0.18);
+  const effBack = Math.min(typo.backspaceSec ?? 0.45, totalDur * 0.24);
+  const typeBudget = Math.max(0.25, totalDur - effPause - effBack);
+  const totalTypeChars = Math.max(1, safeAt + wrongLen + suffixLen);
+
+  const tPrefixEnd = line.startSec + typeBudget * (safeAt / totalTypeChars);
+  const tWrongEnd = tPrefixEnd + typeBudget * (wrongLen / totalTypeChars);
+  const tBackStart = tWrongEnd + effPause;
+  const tBackEnd = tBackStart + effBack;
+
+  const events: TypoTimeline['events'] = [];
+  const finalKeystrokeTimes: number[] = new Array(total).fill(line.startSec);
+
+  // 1. Prefix
+  for (let i = 0; i < safeAt; i++) {
+    const u = safeAt <= 1 ? 0 : i / (safeAt - 1);
+    const t = line.startSec + u * Math.max(0.02, tPrefixEnd - line.startSec);
+    events.push({ t, pos: i + 1, wrongCount: 0, kind: i % 2 === 0 ? 'key1' : 'key2' });
+    finalKeystrokeTimes[i] = t;
+  }
+
+  // 2. Wrong text
+  for (let w = 0; w < wrongLen; w++) {
+    const u = wrongLen <= 1 ? 0.5 : (w + 1) / wrongLen;
+    const t = tPrefixEnd + u * Math.max(0.04, tWrongEnd - tPrefixEnd);
+    events.push({
+      t,
+      pos: safeAt + w + 1,
+      wrongCount: w + 1,
+      kind: (safeAt + w) % 2 === 0 ? 'key1' : 'key2',
+    });
+  }
+
+  // 3. Rapid Backspace deleting wrongText
+  for (let b = 0; b < wrongLen; b++) {
+    const u = wrongLen <= 1 ? 1 : (b + 1) / wrongLen;
+    const t = tBackStart + u * Math.max(0.04, effBack);
+    const remainingWrong = wrongLen - (b + 1);
+    events.push({
+      t,
+      pos: safeAt + remainingWrong,
+      wrongCount: remainingWrong,
+      kind: 'backspace',
+    });
+  }
+
+  // 4. Real suffix
+  for (let s = 0; s < suffixLen; s++) {
+    const u = suffixLen <= 1 ? 0.5 : (s + 1) / suffixLen;
+    const t = tBackEnd + u * Math.max(0.04, line.endSec - tBackEnd);
+    events.push({
+      t,
+      pos: safeAt + s + 1,
+      wrongCount: 0,
+      kind: (safeAt + s) % 2 === 0 ? 'key1' : 'key2',
+    });
+    finalKeystrokeTimes[safeAt + s] = t;
+  }
+
+  return { events, safeAt, tBackStart, tBackEnd, finalKeystrokeTimes };
+}
+
+/**
+ * Computes realistic VS Code auto-closing ghost bracket/quote suffix (e.g. `")`, `))`)
+ * for unclosed pairs in `typedText` that are actually closed later in `fullText`.
+ */
+export function computeAutoCloseSuffix(fullText: string, typedText: string): string {
+  if (!typedText || typedText.length >= fullText.length) return '';
+  const remainder = fullText.slice(typedText.length);
+  const stack: string[] = [];
+  let inDouble = false;
+
+  for (let i = 0; i < typedText.length; i++) {
+    const ch = typedText[i];
+    if (ch === '"') {
+      if (inDouble) {
+        if (stack[stack.length - 1] === '"') stack.pop();
+        inDouble = false;
+      } else {
+        stack.push('"');
+        inDouble = true;
+      }
+      continue;
+    }
+    if (inDouble) continue;
+    if (ch === '(') stack.push(')');
+    else if (ch === '[') stack.push(']');
+    else if (ch === '{') stack.push('}');
+    else if (ch === ')' || ch === ']' || ch === '}') {
+      if (stack[stack.length - 1] === ch) stack.pop();
+    }
+  }
+
+  if (stack.length === 0) return '';
+  let suffix = '';
+  let scanFrom = 0;
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const closer = stack[i];
+    const foundIdx = remainder.indexOf(closer, scanFrom);
+    if (foundIdx !== -1) {
+      suffix += closer;
+      scanFrom = foundIdx + 1;
+    }
+  }
+  return suffix;
+}
+
+/**
+ * Collects deterministic mechanical keyboard SFX events for the entire song
+ * (keystrokes, Enter on autocomplete, and Backspace during typo moments).
+ */
+export function getAllSfxEvents(
+  script: SongScript,
+  timingOffsetSec = 0
+): SfxEvent[] {
+  const events: SfxEvent[] = [];
+  const minGapSec = 0.032;
+
+  for (const line of script.lines) {
+    if (line.preTyped) continue;
+    const fullText = getLinePlainText(line);
+    if (fullText.length === 0) continue;
+
+    if (line.typo && line.typo.wrongText.length > 0) {
+      const tl = buildTypoTimeline(line);
+      let lastT = -999;
+      for (const ev of tl.events) {
+        const outT = ev.t - timingOffsetSec;
+        if (outT >= 0 && outT - lastT >= minGapSec) {
+          events.push({ timeSec: outT, kind: ev.kind });
+          lastT = outT;
+        }
+      }
+      continue;
+    }
+
+    const ks = getKeystrokeSchedule(line);
+    const ac = line.autocomplete;
+    const acAutoStart =
+      ac && ac.prefixChars !== undefined && ac.completeLength !== undefined
+        ? ac.anchorChar + ac.prefixChars
+        : -1;
+    const acAutoEnd =
+      ac && ac.prefixChars !== undefined && ac.completeLength !== undefined
+        ? ac.anchorChar + ac.completeLength
+        : -1;
+
+    let lastT = -999;
+    for (let i = 0; i < ks.length; i++) {
+      if (acAutoStart >= 0 && i >= acAutoStart && i < acAutoEnd) {
+        if (i === acAutoStart) {
+          const enterT = (ac!.acceptAtSec ?? ac!.hideAtSec) - timingOffsetSec;
+          if (enterT >= 0) {
+            events.push({ timeSec: enterT, kind: 'enter' });
+            lastT = enterT;
+          }
+        }
+        continue;
+      }
+      const outT = ks[i] - timingOffsetSec;
+      if (outT >= 0 && outT - lastT >= minGapSec) {
+        events.push({
+          timeSec: outT,
+          kind: (i + line.lineNumber) % 2 === 0 ? 'key1' : 'key2',
+        });
+        lastT = outT;
+      }
+    }
+  }
+
+  events.sort((a, b) => a.timeSec - b.timeSec);
+  return events;
 }
 
 /**
  * Simulates real VS Code `editor.cursorSmoothCaretAnimation` physics for a line at timeSec:
  * - Each whole character fires at its exact human keystroke timestamp `keystrokeTimes[k]`.
- * - The caret smoothly glides across the typed character in ~70ms (4-5 frames @ 60fps, omega=56)
- *   with zero overshoot, then rests cleanly until the next keystroke!
+ * - Supports optional viral Typo -> Hesitation Pause -> Backspace -> Real Lyric choreography.
+ * - The caret smoothly glides across each character in ~70ms (omega=56) with zero overshoot.
  */
 export function getSmoothCaretState(
   line: ScriptLine,
@@ -140,6 +338,80 @@ export function getSmoothCaretState(
 ): SmoothCaretState {
   const fullText = getLinePlainText(line);
   const total = fullText.length;
+
+  // Viral Typo + Backspace choreography branch
+  if (line.typo && line.typo.wrongText.length > 0 && !line.preTyped) {
+    const tl = buildTypoTimeline(line);
+    if (timeSec < line.startSec) {
+      return {
+        typedCount: 0,
+        keystrokeTimes: tl.finalKeystrokeTimes,
+        caretPos: 0,
+        caretVel: 0,
+        cameraFloat: 0,
+        wrongCharStart: tl.safeAt,
+        isBackspacing: false,
+      };
+    }
+
+    const dur = Math.max(0.08, line.endSec - line.startSec);
+    const u = Math.max(0, Math.min(1, (timeSec - line.startSec) / dur));
+    const cameraFloat = (u * 0.72 + smootherstep(u) * 0.28) * total;
+
+    if (timeSec >= line.endSec + 0.35) {
+      return {
+        typedCount: total,
+        keystrokeTimes: tl.finalKeystrokeTimes,
+        caretPos: total,
+        caretVel: 0,
+        cameraFloat: total,
+        wrongCharStart: tl.safeAt,
+        isBackspacing: false,
+      };
+    }
+
+    const omegaCaret = 56;
+    const dt = 1 / 240;
+    const elapsed = Math.min(timeSec - line.startSec, dur + 0.35);
+    const steps = Math.max(1, Math.ceil(elapsed / dt));
+    const stepDt = elapsed / steps;
+
+    let pos = 0;
+    let vel = 0;
+    let eIdx = 0;
+    let curTarget = 0;
+    let curWrong = 0;
+
+    for (let s = 1; s <= steps; s++) {
+      const t = line.startSec + s * stepDt;
+      while (eIdx < tl.events.length && tl.events[eIdx].t <= t) {
+        curTarget = tl.events[eIdx].pos;
+        curWrong = tl.events[eIdx].wrongCount;
+        eIdx++;
+      }
+      const diff = pos - curTarget;
+      const exp = Math.exp(-omegaCaret * stepDt);
+      pos = curTarget + (diff + (vel + omegaCaret * diff) * stepDt) * exp;
+      vel = (vel - (vel + omegaCaret * diff) * omegaCaret * stepDt) * exp;
+    }
+
+    const inWrongPhase = timeSec < tl.tBackEnd && curWrong > 0;
+    const overrideText = inWrongPhase
+      ? fullText.slice(0, tl.safeAt) + line.typo.wrongText.slice(0, curWrong)
+      : undefined;
+
+    return {
+      typedCount: curTarget,
+      keystrokeTimes: tl.finalKeystrokeTimes,
+      caretPos: Math.max(0, pos),
+      caretVel: Math.abs(vel),
+      cameraFloat,
+      overrideText,
+      wrongCharStart: tl.safeAt,
+      isBackspacing: timeSec >= tl.tBackStart && timeSec <= tl.tBackEnd,
+    };
+  }
+
   const keystrokeTimes = getKeystrokeSchedule(line);
 
   if (line.preTyped) {
@@ -149,6 +421,8 @@ export function getSmoothCaretState(
       caretPos: total,
       caretVel: 0,
       cameraFloat: total,
+      wrongCharStart: -1,
+      isBackspacing: false,
     };
   }
 
@@ -159,21 +433,20 @@ export function getSmoothCaretState(
       caretPos: 0,
       caretVel: 0,
       cameraFloat: 0,
+      wrongCharStart: -1,
+      isBackspacing: false,
     };
   }
 
-  // Count how many keystrokes have fired at timeSec
   let typedCount = 0;
   while (typedCount < total && keystrokeTimes[typedCount] <= timeSec) {
     typedCount++;
   }
 
-  // Continuous smooth progress for the camera gimbal (zero staircase steps)
   const dur = Math.max(0.08, line.endSec - line.startSec);
   const u = Math.max(0, Math.min(1, (timeSec - line.startSec) / dur));
   const cameraFloat = (u * 0.72 + smootherstep(u) * 0.28) * total;
 
-  // If settled well past endSec, return exact resting state
   if (timeSec >= line.endSec + 0.35) {
     return {
       typedCount: total,
@@ -181,12 +454,13 @@ export function getSmoothCaretState(
       caretPos: total,
       caretVel: 0,
       cameraFloat: total,
+      wrongCharStart: -1,
+      isBackspacing: false,
     };
   }
 
-  // Exact analytical critically-damped caret spring (omega = 56 rad/s => crisp ~70ms / 4.5-frame glide!)
   const omegaCaret = 56;
-  const dt = 1 / 240; // 240Hz substep for exact deterministic settling
+  const dt = 1 / 240;
   const elapsed = Math.min(timeSec - line.startSec, dur + 0.35);
   const steps = Math.max(1, Math.ceil(elapsed / dt));
   const stepDt = elapsed / steps;
@@ -213,6 +487,8 @@ export function getSmoothCaretState(
     caretPos: Math.max(0, Math.min(total, pos)),
     caretVel: Math.max(0, vel),
     cameraFloat,
+    wrongCharStart: -1,
+    isBackspacing: false,
   };
 }
 

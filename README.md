@@ -1,6 +1,6 @@
-# code-lyric-video v7.1.0
+# code-lyric-video v8.0.0
 
-AI Agent Skill untuk **Antigravity, Claude Code, Codex, dan Remotion** guna membuat video lirik coding vertikal **`1080×1920`** bergaya 3D Curved-OLED IDE (`60fps` Universal Social-HD anti-compression atau `120fps` Master + `60fps` TikTok HD, tanpa watermark) yang sinkron presisi dengan suara penyanyi.
+AI Agent Skill cross-platform (**Windows, macOS, Linux**) untuk **Antigravity, Claude Code, Codex, Cursor, dan Remotion** guna membuat video lirik coding vertikal **`1080×1920`** bergaya 3D Curved-OLED IDE (`60fps` Universal Social-HD anti-compression atau `120fps` Master + `60fps` TikTok HD, tanpa watermark) yang sinkron presisi dengan suara penyanyi.
 
 ![Galeri Preview 10 Style](./references/style-gallery-10.jpg)
 
@@ -8,20 +8,24 @@ AI Agent Skill untuk **Antigravity, Claude Code, Codex, dan Remotion** guna memb
 
 ## Fitur Utama
 
-- **10 Signature Cinema Styles (`01`–`10`)** — masing-masing memadukan IDE chrome (`vscode-classic`, `zen-minimal`, `neovim-hud`, `terminal-tty`, `cursor-ai`, `apple-xcode`), OLED color palette, bottom drawer (`terminal`, `problems`, atau full-canvas `none`), surface FX (`crt-scanlines`, `film-grain`, `sakura-bokeh`), profil kamera 3D, serta code paradigm yang berbeda total agar setiap lagu punya identitas visual sendiri.
+- **10 Signature Cinema Styles (`01`–`10`)** — masing-masing memadukan IDE chrome (`vscode-classic`, `zen-minimal`, `neovim-hud`, `terminal-tty`, `cursor-ai`, `apple-xcode`), OLED color palette, bottom drawer (`terminal`, `problems`, atau full-canvas `none`), surface FX (`crt-scanlines`, `film-grain`, `sakura-bokeh`), profil kamera 3D, serta code paradigm berbeda total agar setiap lagu punya identitas visual sendiri.
 - **Auto-Style Detection (Tetap Konfirmasi)** — `scripts/recommend_style.mjs` otomatis menganalisis artis, judul, nuansa genre, dan potongan lirik untuk merekomendasikan 1 style paling cocok beserta 3 opsi kontras sebelum proses render dimulai.
-- **Cinema Optics & Authentic Typing Physics**:
-  - **Curved OLED Monitor** dengan distorsi lensa optik (`lenscorrection` + margin wide-shot aman)
-  - **`f/1.4` Shallow Depth-of-Field Blur** per baris (baris aktif & popup tetap tajam 100%, lalu otomatis fokus penuh saat wide zoom-out)
-  - **`C³` Critically-Damped 600Hz Physics Gimbal** dengan 5 camera style (`cinematic-tilt`, `dynamic-dutch`, `floating-orbit`, `macro-front`, `reverse-tilt`)
-  - **Human Keystroke Cadence + VS Code Smooth Caret** (`omega = 56 rad/s`, mengetik alami huruf per huruf, bukan efek wipe)
-  - **Pure Keyboard `Enter`/`Tab` IntelliSense Autocomplete** (highlight prefix cyan, opsional pindah baris Arrow Up/Down, melengkapi kata instan tanpa kursor mouse)
-  - **OLED Wet-Glass Reflections**, GPU-safe wavy red/amber squiggles, Error Lens badges, hover diagnostic tooltips, word highlight boxes, right-edge Code Minimap, dan live FFT Status Bar equalizer
+- **100% Cross-Platform Node.js (`.mjs`) & Zero-Wait Scaffold**:
+  - Seluruh CLI (`init_project.mjs`, `find_local_song.mjs`, `fetch_yt_audio.mjs`, `fetch_lrc.mjs`, `parse_lrc.mjs`, `recommend_style.mjs`, `render_video.mjs`) ditulis dalam Node.js ESM murni tanpa ketergantungan PowerShell — jalan mulus di **Windows, macOS, dan Linux**.
+  - **Zero-Wait Runtime Cache**: otomatis mendeteksi & menautkan cache `node_modules` + Chrome Headless Shell yang sudah ada sehingga proyek lagu berikutnya siap dalam `< 2 detik` tanpa download ulang 131 MB.
+  - **One-Command Render CLI**: cukup `npm run render:tiktok`, `npm run render:120fps`, `npm run render:flat`, atau `npm run render:silent` (otomatis Remotion → FFmpeg Curved OLED → anti-compression Social-HD → `ffprobe` verify).
+- **Cinema Optics, Auto-Clamp & Viral Editor Effects**:
+  - **Curved OLED Monitor** dengan optik lensa melengkung (`lenscorrection` + margin wide-shot aman)
+  - **`f/1.4` Shallow Depth-of-Field Blur** per baris (baris aktif & popup tetap tajam 100%, otomatis fokus penuh saat wide zoom-out)
+  - **Auto-Clamped Popups & Hover Tooltips** — popup IntelliSense dan kartu diagnostic otomatis dikalkulasi terhadap viewport kamera aktif agar tidak pernah terpotong di angle mana pun
+  - **Typo + Backspace Hook (`typo`)** — animasi mengetik kata yang salah/emosional → jeda ragu → backspace cepat dengan smooth caret mundur → mengetik lirik aslinya
+  - **Auto-Closing Brackets (`autoCloseBrackets`)** — pasangan penutup `()`, `""`, `{}` otomatis muncul transparan di kanan kursor seperti VS Code asli
+  - **Mechanical Keyboard SFX (`typingSfxVolume`)** — 4 sampel audio PBT keyboard thock, Enter, dan Backspace 48kHz bawaan yang sinkron persis ke setiap keystroke (opsional, bisa diatur volumenya atau dimatikan)
+  - **`C³` Critically-Damped 600Hz Physics Gimbal** (5 camera style: `cinematic-tilt`, `dynamic-dutch`, `floating-orbit`, `macro-front`, `reverse-tilt`), **VS Code Smooth Caret**, **Pure Keyboard `Enter`/`Tab` Autocomplete**, **OLED Wet-Glass Reflections**, wavy red/amber squiggles, Error Lens badges, highlight boxes, Code Minimap, dan live FFT Status Bar equalizer
 - **3-Tier Audio & Synced Lyrics Intake**:
-  1. Pemindai library musik lokal lossless (`find_local_song.ps1`)
-  2. Ekstraktor metadata & audio YouTube URL resmi via `yt-dlp` (`fetch_yt_audio.ps1`) + pencarian lirik `.lrc` sinkron gratis via [LRCLIB](https://lrclib.net) (`fetch_lrc.mjs`)
-  3. Mode silent LRC-synced render agar bisa langsung ditempel sound resmi di TikTok/Reels (lebih aman dari copyright mute & optimal untuk FYP)
-- **Zero-Watermark Anti-Compression Social-HD Output** — 2× Native Retina DOM (`R=2`, lossless PNG pipeline) di-encode ke H.264 High@4.2 (`bf=2`, `refs=3`, `bt709`, `320kbps 48kHz AAC`, `+faststart`) agar tetap tajam dan tidak pecah saat di-upload ke TikTok, Reels, maupun Shorts.
+  1. Pemindai library musik lokal lossless (`find_local_song.mjs`)
+  2. Ekstraktor metadata & audio YouTube URL resmi via `yt-dlp` (`fetch_yt_audio.mjs`) + pencarian lirik `.lrc` sinkron gratis via [LRCLIB](https://lrclib.net) (`fetch_lrc.mjs`)
+  3. Mode silent LRC-synced render agar bisa langsung ditempel sound resmi di TikTok/Reels
 
 ---
 
@@ -101,8 +105,8 @@ Unduh file `code-lyric-video.skill` dari halaman [GitHub Releases](https://githu
 
 ## Prasyarat (Prerequisites)
 
-- **Node.js 20+** (untuk Remotion dan helper script `.mjs`)
-- **FFmpeg** (`winget install Gyan.FFmpeg` di Windows / `brew install ffmpeg` di macOS)
+- **Node.js 20+** (untuk Remotion dan seluruh CLI `.mjs` cross-platform)
+- **FFmpeg** (`winget install Gyan.FFmpeg` di Windows / `brew install ffmpeg` di macOS / `sudo apt install ffmpeg` di Linux)
 - **yt-dlp** *(opsional — hanya diperlukan jika ingin mengekstrak audio langsung dari YouTube URL; pastikan selalu terbaru lewat `pip install -U yt-dlp`)*
 
 ---
@@ -117,8 +121,8 @@ Agent akan otomatis menjalankan alur berikut:
 1. Memeriksa library musik lokal & metadata YouTube URL,
 2. Mendeteksi style paling cocok (`01`–`10`) dan meminta konfirmasi pilihanmu,
 3. Menarik timestamp lirik `.lrc` presisi (lokal atau otomatis via LRCLIB),
-4. Melakukan scaffold proyek & menulis kode orisinal sesuai code paradigm style pilihanmu,
-5. Memverifikasi keyframe stills sebelum merender video Curved-OLED Social-HD bersih tanpa watermark.
+4. Melakukan Zero-Wait scaffold proyek & menulis kode orisinal sesuai code paradigm style pilihanmu (termasuk Typo+Backspace, Auto-Closing Brackets, dan Mechanical SFX jika cocok),
+5. Memverifikasi keyframe stills sebelum merender video Curved-OLED Social-HD (`60fps` / `120fps`) lewat 1 perintah `npm run render:tiktok`.
 
 ---
 

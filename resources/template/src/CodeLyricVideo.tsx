@@ -17,6 +17,7 @@ import {
   STAGE_WIDTH_1X,
 } from './layout';
 import {
+  getAllSfxEvents,
   getSmoothCaretState,
   simulateGimbalTrack,
   smootherstep,
@@ -79,6 +80,11 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
   const script = useMemo(
     () => getSongScript(props.compositionKey),
     [props.compositionKey]
+  );
+
+  const sfxEvents = useMemo(
+    () => getAllSfxEvents(script, props.timingOffsetSec),
+    [script, props.timingOffsetSec]
   );
 
   // Resolve active visual stack from the 10-Style Preset Pack (or manual overrides)
@@ -194,6 +200,8 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
       audioStartSec={props.audioStartSec}
       muteAudio={props.muteAudio}
       audioVolume={props.audioVolume}
+      typingSfxVolume={props.typingSfxVolume}
+      sfxEvents={sfxEvents}
     >
       {(audio) => {
         const [amb1, amb2] = isErrorMoment
@@ -357,11 +365,18 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                         showGitGutter={effectiveShowGitGutter}
                         chromaticBoost={effectiveChromatic}
                         clockBadge={props.clockBadge}
+                        overrideText={caret.overrideText}
+                        wrongCharStart={caret.wrongCharStart}
+                        isBackspacing={caret.isBackspacing}
+                        autoCloseBrackets={props.autoCloseBrackets}
+                        camX={cam.x}
+                        camZoom={cam.zoom}
+                        viewportWidth={width}
                       />
                     );
                   })}
 
-                  {/* Floating IntelliSense Autocomplete Popups */}
+                  {/* Floating IntelliSense Autocomplete Popups (Auto-Clamped inside active camera viewport!) */}
                   {script.lines.map((line, idx) => {
                     if (!line.autocomplete) return null;
                     const caret = getSmoothCaretState(line, timeSec);
@@ -369,12 +384,22 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                       0,
                       caret.typedCount - line.autocomplete.anchorChar
                     );
-                    const leftPx =
-                      (GUTTER_WIDTH_1X +
-                        (line.indent + line.autocomplete.anchorChar) *
-                          CHAR_WIDTH_1X -
-                        140) *
-                      R;
+                    const popupWidth1x = 348;
+                    const halfVis1x = (width * 0.43) / Math.max(0.65, cam.zoom);
+                    const minLeft1x = cam.x - halfVis1x;
+                    const maxLeft1x = Math.max(minLeft1x, cam.x + halfVis1x - popupWidth1x);
+                    const rawLeft1x =
+                      GUTTER_WIDTH_1X +
+                      (line.indent + line.autocomplete.anchorChar) * CHAR_WIDTH_1X -
+                      120;
+                    const clampedLeft1x = Math.max(
+                      24,
+                      Math.min(
+                        STAGE_WIDTH_1X - popupWidth1x - 16,
+                        Math.max(minLeft1x, Math.min(maxLeft1x, rawLeft1x))
+                      )
+                    );
+                    const leftPx = clampedLeft1x * R;
                     const topPx =
                       (CODE_TOP_PADDING_1X +
                         idx * LINE_HEIGHT_1X +

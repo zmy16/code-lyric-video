@@ -127,6 +127,22 @@ export interface HighlightSpanSpec {
   appearAtSec: number;
 }
 
+export interface TypoSpec {
+  /** Character index inside the final line where temporary wrong text begins */
+  atChar: number;
+  /** Emotional or mistaken text typed first before hesitating and backspacing (e.g. "forgot you") */
+  wrongText: string;
+  /** Hesitation pause (sec) after finishing wrongText before hitting Backspace (default 0.34s) */
+  pauseSec?: number;
+  /** Duration (sec) to rapidly backspace wrongText (default 0.46s) */
+  backspaceSec?: number;
+}
+
+export interface SfxEvent {
+  timeSec: number;
+  kind: 'key1' | 'key2' | 'enter' | 'backspace';
+}
+
 export interface ScriptLine {
   id: string;
   lineNumber: number;
@@ -145,6 +161,8 @@ export interface ScriptLine {
   hoverTooltip?: HoverTooltipSpec;
   /** Optional VS Code word selection / occurrence highlight boxes */
   highlightSpans?: HighlightSpanSpec[];
+  /** Optional viral Typo -> Hesitation Pause -> Backspace -> Real Lyric choreography */
+  typo?: TypoSpec;
   camera: CameraHint;
 }
 
