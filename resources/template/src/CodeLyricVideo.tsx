@@ -475,18 +475,42 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                     if (tooltipEnter <= 0.02) return null;
 
                     const tooltipBoxWidth1x = 420;
-                    const steadySec = Math.min(effectiveHideSec, effectiveShowSec + 0.14);
-                    const steadyFrame = Math.max(
+                    // Compute Curved-OLED-safe static X across the tooltip's visible window so even peak badge-pan never grazes the left/right bezel!
+                    let bestMinStageX = -Infinity;
+                    let bestMaxStageX = Infinity;
+                    for (let k = 0; k < 5; k++) {
+                      const sSec =
+                        effectiveShowSec +
+                        (effectiveHideSec - effectiveShowSec) * (k / 4);
+                      const sFrame = Math.max(
+                        0,
+                        Math.min(
+                          durationInFrames,
+                          Math.round((sSec - props.timingOffsetSec) * fps)
+                        )
+                      );
+                      const sCam = gimbalTrack[sFrame] ?? cam;
+                      const sHalfVis = (width * 0.39) / Math.max(0.65, sCam.zoom);
+                      bestMinStageX = Math.max(bestMinStageX, sCam.x - sHalfVis);
+                      bestMaxStageX = Math.min(
+                        bestMaxStageX,
+                        sCam.x + sHalfVis - tooltipBoxWidth1x
+                      );
+                    }
+                    const midSec = (effectiveShowSec + effectiveHideSec) * 0.5;
+                    const midFrame = Math.max(
                       0,
                       Math.min(
                         durationInFrames,
-                        Math.round((steadySec - props.timingOffsetSec) * fps)
+                        Math.round((midSec - props.timingOffsetSec) * fps)
                       )
                     );
-                    const anchorCam = gimbalTrack[steadyFrame] ?? cam;
-                    const halfVis1x = (width * 0.43) / Math.max(0.65, anchorCam.zoom);
-                    const minStageX = anchorCam.x - halfVis1x;
-                    const maxStageX = Math.max(minStageX, anchorCam.x + halfVis1x - tooltipBoxWidth1x);
+                    const midCam = gimbalTrack[midFrame] ?? cam;
+                    const fallbackX = midCam.x - tooltipBoxWidth1x * 0.5;
+                    const minStageX =
+                      bestMinStageX <= bestMaxStageX ? bestMinStageX : fallbackX;
+                    const maxStageX =
+                      bestMinStageX <= bestMaxStageX ? bestMaxStageX : fallbackX;
                     const rawStageX =
                       GUTTER_WIDTH_1X +
                       (line.indent + tooltipSpec.anchorChar) * CHAR_WIDTH_1X;
