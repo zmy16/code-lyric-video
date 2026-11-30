@@ -349,6 +349,7 @@ export const CodeLine: React.FC<CodeLineProps> = ({
         style={{
           width: GUTTER_WIDTH,
           paddingRight: 26 * R,
+          boxSizing: 'border-box',
           textAlign: 'right',
           fontFamily: "'JetBrains Mono', monospace",
           fontSize: 20 * R,

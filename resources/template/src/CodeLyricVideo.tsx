@@ -384,14 +384,14 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                       0,
                       caret.typedCount - line.autocomplete.anchorChar
                     );
-                    const popupWidth1x = 348;
+                    const popupWidth1x = 345;
                     const halfVis1x = (width * 0.43) / Math.max(0.65, cam.zoom);
                     const minLeft1x = cam.x - halfVis1x;
                     const maxLeft1x = Math.max(minLeft1x, cam.x + halfVis1x - popupWidth1x);
                     const rawLeft1x =
                       GUTTER_WIDTH_1X +
                       (line.indent + line.autocomplete.anchorChar) * CHAR_WIDTH_1X -
-                      120;
+                      47;
                     const clampedLeft1x = Math.max(
                       24,
                       Math.min(

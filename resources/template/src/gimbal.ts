@@ -494,6 +494,8 @@ export function getSmoothCaretState(
 
 /**
  * Fast O(1) continuous progress curve used inside the 600Hz camera gimbal integrator.
+ * Accurately mirrors Typo+Backspace and Autocomplete milestone pacing so the camera
+ * NEVER falls behind or drifts ahead of the real caret!
  */
 export function getTypingProgress(
   line: ScriptLine,
@@ -505,6 +507,76 @@ export function getTypingProgress(
   if (line.preTyped) return { count: total, exactFloat: total, speed: 0 };
   if (timeSec <= line.startSec) return { count: 0, exactFloat: 0, speed: 0 };
   if (timeSec >= line.endSec) return { count: total, exactFloat: total, speed: 0 };
+
+  // Branch 1: Viral Typo -> Pause -> Backspace -> Real Lyric exact O(1) curve
+  if (line.typo && line.typo.wrongText.length > 0) {
+    const safeAt = Math.max(0, Math.min(total, line.typo.atChar));
+    const wrongLen = line.typo.wrongText.length;
+    const suffixLen = total - safeAt;
+    const totalDur = Math.max(0.5, line.endSec - line.startSec);
+    const effPause = Math.min(line.typo.pauseSec ?? 0.34, totalDur * 0.18);
+    const effBack = Math.min(line.typo.backspaceSec ?? 0.45, totalDur * 0.24);
+    const typeBudget = Math.max(0.25, totalDur - effPause - effBack);
+    const totalTypeChars = Math.max(1, safeAt + wrongLen + suffixLen);
+
+    const tPrefixEnd = line.startSec + typeBudget * (safeAt / totalTypeChars);
+    const tWrongEnd = tPrefixEnd + typeBudget * (wrongLen / totalTypeChars);
+    const tBackStart = tWrongEnd + effPause;
+    const tBackEnd = tBackStart + effBack;
+
+    let exactFloat = 0;
+    if (timeSec <= tPrefixEnd) {
+      const u = (timeSec - line.startSec) / Math.max(0.02, tPrefixEnd - line.startSec);
+      exactFloat = safeAt * (u * 0.78 + smootherstep(u) * 0.22);
+    } else if (timeSec <= tWrongEnd) {
+      const u = (timeSec - tPrefixEnd) / Math.max(0.02, tWrongEnd - tPrefixEnd);
+      exactFloat = safeAt + wrongLen * (u * 0.78 + smootherstep(u) * 0.22);
+    } else if (timeSec <= tBackStart) {
+      exactFloat = safeAt + wrongLen;
+    } else if (timeSec <= tBackEnd) {
+      const u = (timeSec - tBackStart) / Math.max(0.02, tBackEnd - tBackStart);
+      exactFloat = safeAt + wrongLen * (1 - smootherstep(u));
+    } else {
+      const u = (timeSec - tBackEnd) / Math.max(0.02, line.endSec - tBackEnd);
+      exactFloat = safeAt + suffixLen * (u * 0.78 + smootherstep(u) * 0.22);
+    }
+
+    return {
+      count: Math.floor(exactFloat),
+      exactFloat,
+      speed: 0,
+    };
+  }
+
+  // Branch 2: Real VS Code Keyboard Autocomplete exact O(1) curve (tracks prefix -> holds at popup -> glides through accepted word -> suffix)
+  const ac = line.autocomplete;
+  if (ac && ac.prefixChars !== undefined && ac.completeLength !== undefined) {
+    const prefixEnd = Math.min(total, ac.anchorChar + ac.prefixChars);
+    const wordEnd = Math.min(total, ac.anchorChar + ac.completeLength);
+    const acceptSec = ac.acceptAtSec ?? ac.hideAtSec;
+    const prefixFinishSec = Math.max(line.startSec + 0.4, acceptSec - 0.62);
+    const suffixStartSec = Math.min(line.endSec - 0.12, acceptSec + 0.26);
+
+    let exactFloat = 0;
+    if (timeSec <= prefixFinishSec) {
+      const u = (timeSec - line.startSec) / Math.max(0.04, prefixFinishSec - line.startSec);
+      exactFloat = prefixEnd * (u * 0.76 + smootherstep(u) * 0.24);
+    } else if (timeSec <= acceptSec) {
+      exactFloat = prefixEnd;
+    } else if (timeSec <= suffixStartSec) {
+      const u = (timeSec - acceptSec) / Math.max(0.04, suffixStartSec - acceptSec);
+      exactFloat = prefixEnd + (wordEnd - prefixEnd) * smootherstep(u);
+    } else {
+      const u = (timeSec - suffixStartSec) / Math.max(0.04, line.endSec - suffixStartSec);
+      exactFloat = wordEnd + (total - wordEnd) * (u * 0.76 + smootherstep(u) * 0.24);
+    }
+
+    return {
+      count: Math.min(total, Math.floor(exactFloat)),
+      exactFloat,
+      speed: 0,
+    };
+  }
 
   const dur = Math.max(0.08, line.endSec - line.startSec);
   const u = (timeSec - line.startSec) / dur;
@@ -594,7 +666,10 @@ function computeLinePose(
     lineIdx * LINE_HEIGHT_1X +
     LINE_HEIGHT_1X * 0.42;
 
-  let targetX = Math.max(250, Math.min(STAGE_WIDTH_1X - 190, caretX - 10));
+  // Lead slightly ahead of caret so upcoming typed letters, typos, and auto-closing brackets stay framed.
+  // Also keep left floor generous enough to show line gutter + first words without over-panning into empty left margin.
+  const minTargetX = Math.max(250, GUTTER_WIDTH_1X + line.indent * CHAR_WIDTH_1X + 160);
+  let targetX = Math.max(minTargetX, Math.min(STAGE_WIDTH_1X - 150, caretX + 26));
   let targetY = caretY + 14;
   const styled = applyCameraStyle(
     line.camera,
@@ -609,39 +684,43 @@ function computeLinePose(
   const tiltY = styled.tiltY;
   const tiltZ = styled.tiltZ;
 
-  if (line.inlineBadge && timeSec >= line.inlineBadge.appearAtSec - 0.2) {
+  if (line.inlineBadge && timeSec >= line.inlineBadge.appearAtSec - 0.18) {
     const rawBadge = interpolate(
       timeSec,
-      [line.inlineBadge.appearAtSec - 0.2, line.inlineBadge.appearAtSec + 0.6],
+      [line.inlineBadge.appearAtSec - 0.18, line.inlineBadge.appearAtSec + 0.35],
       [0, 1],
       { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
     );
     const badgePan = smootherstep(rawBadge);
-    targetX = Math.min(STAGE_WIDTH_1X - 160, targetX + badgePan * 115);
-    zoom -= badgePan * 0.28;
+    targetX = Math.min(STAGE_WIDTH_1X - 120, targetX + badgePan * 115);
+    zoom = Math.max(1.38, zoom - badgePan * 0.28);
   }
 
   if (
     line.autocomplete &&
-    timeSec >= line.autocomplete.showFromSec - 0.25 &&
-    timeSec <= line.autocomplete.hideAtSec + 0.35
+    timeSec >= line.autocomplete.showFromSec - 0.35 &&
+    timeSec <= line.autocomplete.hideAtSec + 0.55
   ) {
     const inF = interpolate(
       timeSec,
-      [line.autocomplete.showFromSec - 0.25, line.autocomplete.showFromSec + 0.3],
+      [line.autocomplete.showFromSec - 0.35, line.autocomplete.showFromSec + 0.12],
       [0, 1],
       { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
     );
     const outF = interpolate(
       timeSec,
-      [line.autocomplete.hideAtSec - 0.15, line.autocomplete.hideAtSec + 0.35],
+      [line.autocomplete.hideAtSec + 0.22, line.autocomplete.hideAtSec + 0.55],
       [1, 0],
       { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
     );
     const ac = smootherstep(Math.min(inF, outF));
-    zoom = zoom * (1 - ac) + Math.min(zoom, 1.78) * ac;
-    targetX += 58 * ac;
-    targetY += 48 * ac;
+    // Anchor camera directly over the autocomplete word + popup center so the dropdown aligns pixel-for-pixel right under the prefix!
+    const anchorStageX =
+      GUTTER_WIDTH_1X + (line.indent + line.autocomplete.anchorChar) * CHAR_WIDTH_1X;
+    const acFocusX = Math.max(280, Math.min(STAGE_WIDTH_1X - 150, anchorStageX + 125));
+    zoom = zoom * (1 - ac) + Math.min(zoom, 1.56) * ac;
+    targetX = targetX * (1 - ac) + acFocusX * ac;
+    targetY += 54 * ac;
   }
 
   if (
@@ -718,20 +797,27 @@ function sampleContinuousTarget(
     const next = nextEntry.line;
 
     let holdUntil = curr.endSec;
+    if (curr.autocomplete) {
+      holdUntil = Math.max(holdUntil, curr.autocomplete.hideAtSec + 0.15);
+    }
     if (curr.inlineBadge) {
-      holdUntil = Math.max(holdUntil, curr.inlineBadge.appearAtSec + 0.45);
+      holdUntil = Math.max(holdUntil, curr.inlineBadge.appearAtSec + 0.28);
     }
     if (curr.hoverTooltip) {
-      holdUntil = Math.max(holdUntil, curr.hoverTooltip.hideAtSec - 0.1);
+      holdUntil = Math.max(holdUntil, curr.hoverTooltip.hideAtSec - 0.08);
     }
 
-    // Exact endpoint at next.startSec guarantees pos(t-) === pos(t+) to 15 decimals (zero seam!)
+    // Exact endpoint at next.startSec guarantees pos(t-) === pos(t+) to 15 decimals (zero seam!).
+    // CRITICAL for fast-tempo songs: NEVER start abandoning the current line before `holdUntil - 0.12s`!
     const transEnd = next.startSec;
-    const earliest = curr.preTyped ? 0.35 : Math.min(holdUntil, next.startSec - 0.95);
-    const transStart = Math.max(
-      curr.startSec + 0.25,
-      Math.min(earliest, transEnd - 1.1)
-    );
+    const naturalGap = Math.max(0.08, transEnd - holdUntil);
+    const maxGlideWindow = curr.preTyped ? 0.85 : Math.min(0.95, naturalGap + 0.14);
+    const transStart = curr.preTyped
+      ? Math.max(0.05, transEnd - maxGlideWindow)
+      : Math.max(
+          curr.startSec + 0.18,
+          Math.min(transEnd - 0.08, Math.max(holdUntil - 0.12, transEnd - maxGlideWindow))
+        );
 
     if (timeSec > transStart && timeSec <= transEnd) {
       const u = (timeSec - transStart) / Math.max(0.1, transEnd - transStart);
@@ -831,11 +917,11 @@ export function simulateGimbalTrack(
   const substeps = 10; // 600Hz internal physics at 60fps
   const dt = 1 / (fps * substeps);
 
-  // Tuned cinema Steadicam frequencies (rad/s): velvet-smooth carriage return & downward glide!
-  const omegaX = 4.2;
-  const omegaY = 3.8;
-  const omegaZoom = 3.0;
-  const omegaTilt = 2.8;
+  // Tuned cinema Steadicam frequencies (rad/s): velvet-smooth on slow ballads AND agile on 128-BPM fast hooks!
+  const omegaX = 7.4;
+  const omegaY = 6.2;
+  const omegaZoom = 4.4;
+  const omegaTilt = 3.6;
 
   const t0 = Math.max(0, timingOffsetSec);
   const init = sampleContinuousTarget(script, camLines, t0, cameraTilt, cameraStyle);
