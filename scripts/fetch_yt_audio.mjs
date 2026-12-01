@@ -52,7 +52,20 @@ const metaRes = spawnSync(
 
 const firstLine = (metaRes.stdout || '').trim().split(/\r?\n/)[0] || '';
 if (metaRes.status !== 0 || !firstLine) {
-  console.error(JSON.stringify({ url, error: 'Could not read YouTube metadata', stderr: (metaRes.stderr || '').slice(0, 400) }));
+  const errText = (metaRes.stderr || '').slice(0, 400);
+  const isBotGate = /Sign in to confirm|not a bot|HTTP Error 429/i.test(errText);
+  console.error(
+    JSON.stringify({
+      url,
+      error: isBotGate
+        ? 'YouTube gated this URL with an anti-bot or rate-limit check (HTTP 429 / Sign in).'
+        : 'Could not read YouTube metadata',
+      hint: isBotGate
+        ? 'Download the audio manually in your browser to Music/ or Downloads/, or render silent with LRCLIB sync for native TikTok sound.'
+        : undefined,
+      stderr: errText,
+    })
+  );
   process.exit(3);
 }
 
@@ -96,7 +109,10 @@ if (dlRes.status === 0 && fs.existsSync(outMp3)) {
 }
 
 const combinedErr = `${dlRes.stdout || ''}\n${dlRes.stderr || ''}`;
-if (/HTTP Error 403|older than 90 days/i.test(combinedErr)) {
+if (/Sign in to confirm|not a bot|HTTP Error 429/i.test(combinedErr)) {
+  result.note =
+    'YouTube gated this URL with an anti-bot or rate-limit check (HTTP 429 / Sign in). Download the audio locally in your browser to Music/ or Downloads/, or render silent with LRCLIB sync for native TikTok sound.';
+} else if (/HTTP Error 403|older than 90 days/i.test(combinedErr)) {
   result.note =
     'YouTube returned HTTP 403. Update yt-dlp (`pip install -U yt-dlp` or `yt-dlp -U`), use a local .mp3/.flac file, or render silent with LRCLIB sync for native TikTok sound.';
 } else {

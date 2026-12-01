@@ -51,11 +51,10 @@ fs.mkdirSync(outDir, { recursive: true });
 
 function runOrDie(cmd, cmdArgs, cwd) {
   console.log(`\n> ${cmd} ${cmdArgs.join(' ')}`);
-  const isWin = process.platform === 'win32';
   const res = spawnSync(cmd, cmdArgs, {
     cwd,
     stdio: 'inherit',
-    shell: isWin && (cmd === 'npx' || cmd === 'npm'),
+    shell: false,
   });
   if (res.error) {
     console.error(`Failed to spawn ${cmd}:`, res.error.message);
@@ -64,6 +63,20 @@ function runOrDie(cmd, cmdArgs, cwd) {
   if (res.status !== 0) {
     process.exit(res.status || 1);
   }
+}
+
+/**
+ * Resolves the local @remotion/cli entry script so we invoke Node directly
+ * with `shell: false` (eliminates Node DEP0190 and supports spaces in paths on Windows/macOS/Linux).
+ */
+function resolveRemotionCli(projDir) {
+  const candidates = [
+    path.join(projDir, 'node_modules', '@remotion', 'cli', 'remotion-cli.js'),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return null;
 }
 
 /**
@@ -143,7 +156,13 @@ if (browserExe) {
   remotionArgs.push(`--browser-executable=${browserExe}`);
 }
 
-runOrDie('npx', remotionArgs, projectDir);
+const remotionCliJs = resolveRemotionCli(projectDir);
+if (remotionCliJs) {
+  runOrDie(process.execPath, [remotionCliJs, ...remotionArgs.slice(1)], projectDir);
+} else {
+  const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  runOrDie(npxBin, remotionArgs, projectDir);
+}
 try { fs.unlinkSync(propsFile); } catch {}
 
 const curvedFilter =

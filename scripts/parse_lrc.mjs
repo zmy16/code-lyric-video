@@ -73,7 +73,8 @@ const result = {
     const next = filtered[idx + 1] ?? nextAfterLast;
     const relStart = +(e.timeSec - audioStartSec).toFixed(2);
     const gap = next ? +(next.timeSec - e.timeSec).toFixed(2) : 4.2;
-    const suggestedEnd = +(relStart + Math.min(gap - 0.55, Math.max(1.8, gap * 0.78))).toFixed(2);
+    const rawSpan = Math.min(gap - 0.18, Math.max(1.4, gap * 0.78));
+    const suggestedEnd = +(relStart + Math.max(0.35, rawSpan)).toFixed(2);
     return {
       index: idx + 1,
       lrcTag: e.tag,
