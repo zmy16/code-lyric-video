@@ -138,6 +138,40 @@ export interface TypoSpec {
   backspaceSec?: number;
 }
 
+export interface GhostTextSpec {
+  /** Character index where AI inline ghost text begins (matches final line text from atChar) */
+  atChar: number;
+  /** Translucent Copilot/Cursor-style suggestion text accepted on Tab */
+  text: string;
+  /** Second when inline ghost text fades in ahead of caret */
+  showFromSec: number;
+  /** Exact second when Tab accepts the ghost text instantaneously */
+  acceptAtSec: number;
+}
+
+export interface GitDiffSpec {
+  /** 'removed' adds crimson diff wash, '-' gutter sign & strikethrough; 'added' adds emerald wash & '+' gutter */
+  kind: 'removed' | 'added';
+  /** Second when diff state activates (defaults to line.startSec) */
+  activateAtSec?: number;
+}
+
+export interface CadenceCueSpec {
+  /** Character index inside the line's plain text */
+  atChar: number;
+  /** Exact vocal second when typing reaches atChar */
+  atSec: number;
+}
+
+export interface TabSwitchSpec {
+  /** Exact second (e.g. chorus / beat drop) when the IDE switches active file tab */
+  atSec: number;
+  fileName: string;
+  secondaryTab?: string;
+  functionBreadcrumb?: string;
+  language?: LanguageId;
+}
+
 export interface SfxEvent {
   timeSec: number;
   kind: 'key1' | 'key2' | 'enter' | 'backspace';
@@ -163,6 +197,12 @@ export interface ScriptLine {
   highlightSpans?: HighlightSpanSpec[];
   /** Optional viral Typo -> Hesitation Pause -> Backspace -> Real Lyric choreography */
   typo?: TypoSpec;
+  /** Optional Copilot/Cursor inline AI ghost text -> Tab accept */
+  ghostText?: GhostTextSpec;
+  /** Optional Git Diff plot-twist highlight ('removed' strikethrough or 'added' emerald) */
+  gitDiff?: GitDiffSpec;
+  /** Optional word/phrase-level timing anchors for exact vocal cadence sync */
+  cadenceCues?: CadenceCueSpec[];
   camera: CameraHint;
 }
 
@@ -193,8 +233,16 @@ export interface SongScript {
   wideZoomOutSec: number;
   lines: ScriptLine[];
   terminalLogs: TerminalLogLine[];
+  /** Optional mid-song IDE tab switches (e.g. 2023.ts -> 2026.ts on beat drop) */
+  tabSwitches?: TabSwitchSpec[];
 }
 
+const plainTextCache = new WeakMap<ScriptLine, string>();
+
 export function getLinePlainText(line: ScriptLine): string {
-  return line.tokens.map((t) => t.text).join('');
+  const cached = plainTextCache.get(line);
+  if (cached !== undefined) return cached;
+  const text = line.tokens.map((t) => t.text).join('');
+  plainTextCache.set(line, text);
+  return text;
 }

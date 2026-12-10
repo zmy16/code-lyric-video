@@ -54,11 +54,23 @@ export function smootherstep(u: number): number {
  * types up to the prefix manually (e.g. `for`), pauses while IntelliSense is shown,
  * then presses Enter/Tab to insert all remaining letters of the completed word (`gotten`) instantaneously at `acceptAtSec`!
  */
+const keystrokeScheduleCache = new WeakMap<ScriptLine, number[]>();
+
 export function getKeystrokeSchedule(line: ScriptLine): number[] {
+  const cached = keystrokeScheduleCache.get(line);
+  if (cached) return cached;
+
   const fullText = getLinePlainText(line);
   const total = fullText.length;
-  if (total === 0) return [];
-  if (line.preTyped) return new Array(total).fill(0);
+  if (total === 0) {
+    keystrokeScheduleCache.set(line, []);
+    return [];
+  }
+  if (line.preTyped) {
+    const pre = new Array(total).fill(0);
+    keystrokeScheduleCache.set(line, pre);
+    return pre;
+  }
 
   const charWeight = (i: number): number => {
     const ch = fullText[i];
@@ -126,11 +138,53 @@ export function getKeystrokeSchedule(line: ScriptLine): number[] {
       assignRange(times, wordEnd, total, suffixStartSec, line.endSec);
     }
 
+    keystrokeScheduleCache.set(line, times);
+    return times;
+  }
+
+  // Copilot/Cursor inline AI Ghost Text: manual prefix -> translucent preview -> instant Tab accept -> suffix
+  const gt = line.ghostText;
+  if (gt && gt.text.length > 0) {
+    const gtStart = Math.max(0, Math.min(total, gt.atChar));
+    const gtEnd = Math.min(total, gtStart + gt.text.length);
+    const acceptSec = Math.max(line.startSec + 0.15, Math.min(line.endSec, gt.acceptAtSec));
+    const prefixFinishSec = Math.max(
+      line.startSec + 0.1,
+      Math.min(gt.showFromSec, acceptSec - 0.18)
+    );
+    assignRange(times, 0, gtStart, line.startSec, prefixFinishSec);
+    for (let i = gtStart; i < gtEnd; i++) {
+      times[i] = acceptSec;
+    }
+    if (gtEnd < total) {
+      const suffixStartSec = Math.min(line.endSec - 0.08, acceptSec + 0.16);
+      assignRange(times, gtEnd, total, suffixStartSec, line.endSec);
+    }
+    keystrokeScheduleCache.set(line, times);
+    return times;
+  }
+
+  // Optional word/phrase-level cadence anchors (piecewise human typing between vocal cues)
+  if (line.cadenceCues && line.cadenceCues.length > 0) {
+    const cues = [...line.cadenceCues]
+      .filter((c) => c.atChar > 0 && c.atChar < total && c.atSec > line.startSec && c.atSec < line.endSec)
+      .sort((a, b) => a.atChar - b.atChar);
+    let prevChar = 0;
+    let prevSec = line.startSec;
+    for (const cue of cues) {
+      if (cue.atChar <= prevChar || cue.atSec <= prevSec + 0.02) continue;
+      assignRange(times, prevChar, cue.atChar, prevSec, cue.atSec);
+      prevChar = cue.atChar;
+      prevSec = cue.atSec;
+    }
+    assignRange(times, prevChar, total, prevSec, line.endSec);
+    keystrokeScheduleCache.set(line, times);
     return times;
   }
 
   // Standard human-cadence schedule for lines without click-autocomplete
   assignRange(times, 0, total, line.startSec, line.endSec);
+  keystrokeScheduleCache.set(line, times);
   return times;
 }
 
@@ -163,7 +217,12 @@ interface TypoTimeline {
   wrongKeystrokeTimes: number[];
 }
 
+const typoTimelineCache = new WeakMap<ScriptLine, TypoTimeline>();
+
 function buildTypoTimeline(line: ScriptLine): TypoTimeline {
+  const cached = typoTimelineCache.get(line);
+  if (cached) return cached;
+
   const fullText = getLinePlainText(line);
   const total = fullText.length;
   const typo = line.typo!;
@@ -234,7 +293,16 @@ function buildTypoTimeline(line: ScriptLine): TypoTimeline {
     finalKeystrokeTimes[safeAt + s] = t;
   }
 
-  return { events, safeAt, tBackStart, tBackEnd, finalKeystrokeTimes, wrongKeystrokeTimes };
+  const built: TypoTimeline = {
+    events,
+    safeAt,
+    tBackStart,
+    tBackEnd,
+    finalKeystrokeTimes,
+    wrongKeystrokeTimes,
+  };
+  typoTimelineCache.set(line, built);
+  return built;
 }
 
 /**
@@ -294,10 +362,10 @@ export function computeAutoCloseSuffix(
  */
 export function getAllSfxEvents(
   script: SongScript,
-  timingOffsetSec = 0
+  timingOffsetSec = 0,
+  minGapSec = 0.036
 ): SfxEvent[] {
   const events: SfxEvent[] = [];
-  const minGapSec = 0.032;
 
   for (const line of script.lines) {
     if (line.preTyped) continue;
@@ -319,20 +387,31 @@ export function getAllSfxEvents(
 
     const ks = getKeystrokeSchedule(line);
     const ac = line.autocomplete;
+    const gt = line.ghostText;
     const acAutoStart =
       ac && ac.prefixChars !== undefined && ac.completeLength !== undefined
         ? ac.anchorChar + ac.prefixChars
+        : gt && gt.text.length > 0
+        ? Math.max(0, Math.min(fullText.length, gt.atChar))
         : -1;
     const acAutoEnd =
       ac && ac.prefixChars !== undefined && ac.completeLength !== undefined
         ? ac.anchorChar + ac.completeLength
+        : gt && gt.text.length > 0
+        ? Math.min(fullText.length, Math.max(0, gt.atChar) + gt.text.length)
+        : -1;
+    const acceptTimeRaw =
+      ac && ac.prefixChars !== undefined && ac.completeLength !== undefined
+        ? ac.acceptAtSec ?? ac.hideAtSec
+        : gt
+        ? gt.acceptAtSec
         : -1;
 
     let lastT = -999;
     for (let i = 0; i < ks.length; i++) {
       if (acAutoStart >= 0 && i >= acAutoStart && i < acAutoEnd) {
         if (i === acAutoStart) {
-          const enterT = (ac!.acceptAtSec ?? ac!.hideAtSec) - timingOffsetSec;
+          const enterT = acceptTimeRaw - timingOffsetSec;
           if (enterT >= 0) {
             events.push({ timeSec: enterT, kind: 'enter' });
             lastT = enterT;
@@ -387,7 +466,7 @@ export function getSmoothCaretState(
     const u = Math.max(0, Math.min(1, (timeSec - line.startSec) / dur));
     const cameraFloat = (u * 0.72 + smootherstep(u) * 0.28) * total;
 
-    if (timeSec >= line.endSec + 0.35) {
+    if (timeSec >= line.endSec + 0.2) {
       return {
         typedCount: total,
         keystrokeTimes: tl.finalKeystrokeTimes,
@@ -399,20 +478,28 @@ export function getSmoothCaretState(
       };
     }
 
+    // Tail-window simulation: omegaCaret=56 decays to <0.0004 in 0.18s (<= 44 steps instead of ~864!)
     const omegaCaret = 56;
     const dt = 1 / 240;
-    const elapsed = Math.min(timeSec - line.startSec, dur + 0.35);
-    const steps = Math.max(1, Math.ceil(elapsed / dt));
-    const stepDt = elapsed / steps;
-
-    let pos = 0;
-    let vel = 0;
+    const simEnd = Math.min(timeSec, line.endSec + 0.2);
+    const simStart = Math.max(line.startSec, simEnd - 0.18);
     let eIdx = 0;
     let curTarget = 0;
     let curWrong = 0;
+    while (eIdx < tl.events.length && tl.events[eIdx].t <= simStart) {
+      curTarget = tl.events[eIdx].pos;
+      curWrong = tl.events[eIdx].wrongCount;
+      eIdx++;
+    }
+
+    let pos = curTarget;
+    let vel = 0;
+    const windowDur = simEnd - simStart;
+    const steps = Math.max(1, Math.ceil(windowDur / dt));
+    const stepDt = windowDur / steps;
 
     for (let s = 1; s <= steps; s++) {
-      const t = line.startSec + s * stepDt;
+      const t = simStart + s * stepDt;
       while (eIdx < tl.events.length && tl.events[eIdx].t <= t) {
         curTarget = tl.events[eIdx].pos;
         curWrong = tl.events[eIdx].wrongCount;
@@ -476,7 +563,7 @@ export function getSmoothCaretState(
   const u = Math.max(0, Math.min(1, (timeSec - line.startSec) / dur));
   const cameraFloat = (u * 0.72 + smootherstep(u) * 0.28) * total;
 
-  if (timeSec >= line.endSec + 0.35) {
+  if (timeSec >= line.endSec + 0.2) {
     return {
       typedCount: total,
       keystrokeTimes,
@@ -488,18 +575,24 @@ export function getSmoothCaretState(
     };
   }
 
+  // Tail-window simulation: omegaCaret=56 settles in <0.18s (<= 44 steps instead of ~864!)
   const omegaCaret = 56;
   const dt = 1 / 240;
-  const elapsed = Math.min(timeSec - line.startSec, dur + 0.35);
-  const steps = Math.max(1, Math.ceil(elapsed / dt));
-  const stepDt = elapsed / steps;
-
-  let pos = 0;
-  let vel = 0;
+  const simEnd = Math.min(timeSec, line.endSec + 0.2);
+  const simStart = Math.max(line.startSec, simEnd - 0.18);
   let kIdx = 0;
+  while (kIdx < total && keystrokeTimes[kIdx] <= simStart) {
+    kIdx++;
+  }
+
+  let pos = kIdx;
+  let vel = 0;
+  const windowDur = simEnd - simStart;
+  const steps = Math.max(1, Math.ceil(windowDur / dt));
+  const stepDt = windowDur / steps;
 
   for (let s = 1; s <= steps; s++) {
-    const t = line.startSec + s * stepDt;
+    const t = simStart + s * stepDt;
     while (kIdx < total && keystrokeTimes[kIdx] <= t) {
       kIdx++;
     }
@@ -605,6 +698,56 @@ export function getTypingProgress(
       exactFloat,
       speed: 0,
     };
+  }
+
+  // Branch 2b: Copilot/Cursor inline AI Ghost Text exact O(1) curve
+  const gt = line.ghostText;
+  if (gt && gt.text.length > 0) {
+    const gtStart = Math.max(0, Math.min(total, gt.atChar));
+    const gtEnd = Math.min(total, gtStart + gt.text.length);
+    const acceptSec = Math.max(line.startSec + 0.15, Math.min(line.endSec, gt.acceptAtSec));
+    const prefixFinishSec = Math.max(
+      line.startSec + 0.1,
+      Math.min(gt.showFromSec, acceptSec - 0.18)
+    );
+    const suffixStartSec = Math.min(line.endSec - 0.08, acceptSec + 0.16);
+
+    let exactFloat = 0;
+    if (timeSec <= prefixFinishSec) {
+      const u = (timeSec - line.startSec) / Math.max(0.04, prefixFinishSec - line.startSec);
+      exactFloat = gtStart * (u * 0.76 + smootherstep(u) * 0.24);
+    } else if (timeSec <= acceptSec) {
+      exactFloat = gtStart;
+    } else if (timeSec <= suffixStartSec) {
+      const u = (timeSec - acceptSec) / Math.max(0.04, suffixStartSec - acceptSec);
+      exactFloat = gtStart + (gtEnd - gtStart) * smootherstep(u);
+    } else {
+      const u = (timeSec - suffixStartSec) / Math.max(0.04, line.endSec - suffixStartSec);
+      exactFloat = gtEnd + (total - gtEnd) * (u * 0.76 + smootherstep(u) * 0.24);
+    }
+    return { count: Math.min(total, Math.floor(exactFloat)), exactFloat, speed: 0 };
+  }
+
+  // Branch 3: Optional piecewise word/phrase cadence cues
+  if (line.cadenceCues && line.cadenceCues.length > 0) {
+    const cues = [...line.cadenceCues]
+      .filter((c) => c.atChar > 0 && c.atChar < total && c.atSec > line.startSec && c.atSec < line.endSec)
+      .sort((a, b) => a.atChar - b.atChar);
+    let prevChar = 0;
+    let prevSec = line.startSec;
+    for (const cue of cues) {
+      if (cue.atChar <= prevChar || cue.atSec <= prevSec + 0.02) continue;
+      if (timeSec <= cue.atSec) {
+        const u = (timeSec - prevSec) / Math.max(0.02, cue.atSec - prevSec);
+        const exactFloat = prevChar + (cue.atChar - prevChar) * (u * 0.74 + smootherstep(u) * 0.26);
+        return { count: Math.min(total, Math.floor(exactFloat)), exactFloat, speed: 0 };
+      }
+      prevChar = cue.atChar;
+      prevSec = cue.atSec;
+    }
+    const u = (timeSec - prevSec) / Math.max(0.02, line.endSec - prevSec);
+    const exactFloat = prevChar + (total - prevChar) * (u * 0.74 + smootherstep(u) * 0.26);
+    return { count: Math.min(total, Math.floor(exactFloat)), exactFloat, speed: 0 };
   }
 
   const dur = Math.max(0.08, line.endSec - line.startSec);
@@ -945,7 +1088,8 @@ export function simulateGimbalTrack(
     .map((line, index) => ({ line, index }))
     .filter((entry) => !entry.line.cameraIgnore);
 
-  const substeps = 10; // 600Hz internal physics at 60fps
+  // Always simulate at >= 600Hz physics precision regardless of 30fps / 60fps / 120fps output!
+  const substeps = Math.max(10, Math.round(600 / fps));
   const dt = 1 / (fps * substeps);
 
   // Tuned cinema Steadicam frequencies (rad/s): velvet-smooth on slow ballads AND agile on 128-BPM fast hooks!

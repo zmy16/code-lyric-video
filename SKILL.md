@@ -1,25 +1,30 @@
 ---
 name: code-lyric-video
 description: >-
-  Creates cinematic 3D curved-OLED IDE code-typing lyric videos (1080x1920, 120fps
-  master + 60fps TikTok/Reels/Shorts HD anti-compression, no watermark) with
-  Remotion, featuring 10 selectable signature styles (Midnight Velvet, Noir Zen,
-  Cyber Tokyo, Crimson Crash, CRT Hacker, Arctic Frost, Amber Vinyl, Neovim Ghost,
-  Emerald Rain, Sakura Dream). Cross-platform (Windows, macOS, Linux) with
-  auto-style detection, zero-wait runtime caching, one-command render CLI,
-  curved monitor optics, f/1.4 shallow DOF blur, C3 600Hz physics gimbal,
-  human-cadence typing with VS Code smooth caret, keyboard Enter/Tab IntelliSense
-  autocomplete, viral typo+backspace hooks, auto-closing brackets, optional
-  mechanical keyboard SFX, auto-clamped tooltips/popups, red/amber squiggles,
-  Error Lens badges, highlight boxes, and live FFT audio reactivity. Use whenever
-  the user asks to create a coding lyric video, code-typing lyric reel/TikTok,
-  Remotion lyric IDE animation, or video lirik coding / typography VS Code 3D
-  for any song.
+  Creates cinematic 3D curved-OLED IDE code-typing lyric videos (1080x1920,
+  Universal All-Device 30fps H.264 High@4.1 TikTok/Reels/Shorts Cinema-HD with
+  optional 60/120fps, zero watermark) with Remotion, featuring 10 selectable
+  signature styles (Midnight Velvet, Noir Zen, Cyber Tokyo, Crimson Crash,
+  CRT Hacker, Arctic Frost, Amber Vinyl, Neovim Ghost, Emerald Rain, Sakura Dream).
+  Cross-platform (Windows, macOS, Linux) with auto-style detection, zero-wait
+  runtime caching, pre-render song auditor (audit_song.mjs), auto audio slicer
+  with -14 LUFS loudness normalization, remix onset detector, one-command render
+  CLI, curved monitor optics, f/1.4 shallow DOF blur, C3 600Hz physics gimbal,
+  VS Code smooth caret, keyboard Enter/Tab IntelliSense autocomplete, Copilot/Cursor
+  AI Ghost Text completion, Git Diff plot-twist strikethrough, mid-song IDE tab
+  switches, word/phrase cadence cues, viral typo+backspace hooks, auto-closing
+  brackets, optional mechanical keyboard SFX, auto-clamped tooltips/popups,
+  red/amber squiggles, Error Lens badges, highlight boxes, and live FFT audio
+  reactivity. Use whenever the user asks to create a coding lyric video,
+  code-typing lyric reel/TikTok, Remotion lyric IDE animation, or video lirik
+  coding / typography VS Code 3D for any song.
 ---
 
-# Code Lyric Video v8.0.0
+# Code Lyric Video v8.2.0
 
-Creates viral-grade vertical (`1080x1920`, `60fps` Universal Social-HD or `120fps` Master + `60fps` TikTok HD, zero watermark) 3D curved-monitor code-typing lyric videos in Remotion — 100% cross-platform (**Windows, macOS, Linux** via pure Node.js `.mjs` scripts). Ships with **10 distinct signature styles**, **auto-style detection (confirmed with user)**, **Zero-Wait runtime/browser caching**, **one-command rendering (`render_video.mjs`)**, **auto-clamped popups/tooltips**, **Typo + Backspace hooks**, **VS Code auto-closing brackets**, and **optional mechanical keyboard SFX**.
+Creates viral-grade vertical (`1080x1920`, **1 Universal All-Device `30fps` `H.264 High@4.1` Curved-OLED Cinema-HD** default that plays with zero lag on every phone from iPhone flagship to budget Android while getting 2× more bits-per-frame under TikTok's bitrate cap; optional `--fps 60` / `--fps 120`; zero watermark) 3D curved-monitor code-typing lyric videos in Remotion — 100% cross-platform (**Windows, macOS, Linux** via pure Node.js `.mjs` scripts).
+
+Ships with **10 distinct signature styles**, **auto-style detection (confirmed with user)**, **Zero-Wait runtime/browser caching**, **pre-render `audit_song.mjs` validator**, **auto audio slicer + `-14 LUFS` normalizer (`slice_audio.mjs`)**, **remix onset detector (`detect_onsets.mjs`)**, **one-command rendering (`render_video.mjs`)**, **auto-clamped popups/tooltips**, **Copilot/Cursor AI Ghost Text (`ghostText`)**, **Git Diff Plot-Twist (`gitDiff`)**, **Mid-Song Tab Switch (`tabSwitches`)**, **Phrase Cadence Cues (`cadenceCues`)**, **Typo + Backspace (`typo`)**, **VS Code auto-closing brackets**, and **optional mechanical keyboard SFX**.
 
 ## Quick Reference: The 10 Selectable Styles
 
@@ -48,7 +53,7 @@ NEVER scaffold or render blindly before confirming with the user! Run fast read-
    ```bash
    node "<skill-dir>/scripts/fetch_yt_audio.mjs" --url "<yt-url>" --metadata-only
    ```
-2. Scan the user's **local music library** (`~/Music`, `~/Downloads`) for lossless `.flac`/`.mp3` + `.lrc`:
+2. Scan the user's **local music library** (`~/Music`, `~/Downloads`) for lossless `.flac`/`.mp3`/`.m4a` + `.lrc`:
    ```bash
    node "<skill-dir>/scripts/find_local_song.mjs" --query "<song keyword>"
    ```
@@ -59,21 +64,31 @@ NEVER scaffold or render blindly before confirming with the user! Run fast read-
 4. Confirm preferences via `ask_question` (skip anything already specified):
    - **Auto-Detected Style (Confirm!)**: Top recommended style first as `(Recommended) <num> · <Name> — <reason>`, plus 3 contrasting alternatives, plus option to pick any of `01–10`.
    - **Song section & audio source**: 20–45s highlight + local lossless / YouTube `yt-dlp` download / silent LRCLIB-synced render for native TikTok sound.
-   - **Optics, SFX & Output**: Curved OLED Monitor (default) vs Flat 3D; subtle mechanical keyboard SFX (`typingSfxVolume: 0.12` default, or `0` off); **1 file TikTok/Reels/Shorts HD 60fps** (recommended, no watermark) vs **120fps Master + 60fps TikTok HD (2 files)**; destination folder (default `~/Downloads/Video`, zero duplicate copies, `songCredit: ''`).
+   - **Optics, SFX & Output**: Curved OLED Monitor (default) vs Flat 3D; subtle mechanical keyboard SFX (`typingSfxVolume: 0.12` default, or `0` off); **1 Universal All-Device TikTok/Reels/Shorts Cinema-HD (`30fps` `H.264 High@4.1`, zero lag on all phones, no watermark)** (recommended) or optional `60fps` / `120fps`; destination folder (default `~/Downloads/Video`, zero duplicate copies, `songCredit: ''`).
 
-### Step 2: 3-Tier Audio & Exact LRC Sync Pipeline
-1. **Tier 1 — Local Lossless Library**: Convert local `.flac`/`.wav`/`.m4a` to `<project>/public/song.mp3` (`ffmpeg -y -i "<in>" -codec:a libmp3lame -b:a 320k public/song.mp3`).
+### Step 2: 3-Tier Audio, Smart Slice (`-14 LUFS`) & Exact Sync Pipeline
+1. **Tier 1 — Local Audio Library (Auto-Slice + Loudness Normalize)**:
+   Always slice to the target section (+2s pad) and normalize to TikTok's `-14 LUFS` standard — cuts Remotion `useAudioData()` RAM by ~8× and keeps volume punchy:
+   ```bash
+   node "<skill-dir>/scripts/slice_audio.mjs" --in "<local-audio>" --out "<project>/public/song.mp3" --from "<MM:SS>" --to "<MM:SS>"
+   ```
+   *(When sliced from `--from`, set `defaultAudioStartSec: 0` in `src/song.ts`!)*
 2. **Tier 2 — Official YouTube Download (`fetch_yt_audio.mjs`)**:
    ```bash
-   node "<skill-dir>/scripts/fetch_yt_audio.mjs" --url "<yt-url>" --out "<project>/public/song.mp3"
+   node "<skill-dir>/scripts/fetch_yt_audio.mjs" --url "<yt-url>" --out "<scratch>/raw.mp3"
    ```
-   *(If `yt-dlp` hits HTTP 403 or is outdated, report cleanly — suggest `pip install -U yt-dlp`, a local audio file, or Tier 3 silent render. NEVER bypass CAPTCHAs or bot gates!)*
-3. **Synced `.lrc` Lyrics (Local → Free Public LRCLIB Fallback)**:
+   Then slice & normalize with `slice_audio.mjs` into `<project>/public/song.mp3`.
+   *(If `yt-dlp` hits HTTP 403/429 or bot check, report cleanly — suggest `pip install -U yt-dlp`, a local audio file, or Tier 3 silent render. NEVER bypass CAPTCHAs or bot gates!)*
+3. **Synced `.lrc` Lyrics (Local → Free Public LRCLIB Fallback → Remix Onset Detector)**:
    ```bash
    node "<skill-dir>/scripts/fetch_lrc.mjs" --query "<artist title>" --out "<scratch>/song.lrc" --duration <sec>
    node "<skill-dir>/scripts/parse_lrc.mjs" "<path-to.lrc>" --from "<MM:SS>" --to "<MM:SS>" --lead 1.8
    ```
-4. **Verify Audio Directly**: Slice target clip into scratch and listen with `read_file` to verify vocal onsets and clean fade-out before any unintended lyric.
+   For remixes / TikTok jedag-jedug tracks not in LRCLIB, detect vocal/phrase boundaries automatically (plus optional local `--whisper` if installed):
+   ```bash
+   node "<skill-dir>/scripts/detect_onsets.mjs" --in "<project>/public/song.mp3"
+   ```
+4. **Verify Audio Directly**: Listen to `<project>/public/song.mp3` with `read_file` to verify vocal onsets and clean fade-out before any unintended lyric.
 5. **Tier 3 — Silent LRC-Synced Render**: Keep `audioFile: ''` (and `--silent`) so the user can attach official TikTok/Reels sound directly in-app.
 
 ### Step 3: Zero-Wait Scaffold With Chosen Style Preset
@@ -86,29 +101,34 @@ node "<skill-dir>/scripts/init_project.mjs" --target "<workspace>/<song-slug>-re
 Read [references/style-catalog.md](./references/style-catalog.md) and [references/design-and-sync-guide.md](./references/design-and-sync-guide.md).
 - **Follow the chosen style's unique Code Paradigm** — never recycle `pub async fn -> if -> assert! -> panic! -> return Err` across styles!
 - **Pure Keyboard `Enter`/`Tab` Autocomplete**: set `anchorChar`, `prefixChars` (2–3 chars), `completeLength`, `showFromSec`, optional `initialSelectedIndex` + `selectSwitchAtSec`, and `acceptAtSec` — NO mouse cursor pointer.
-- **Viral Creative Hooks (use tastefully!)**:
-  - **Typo + Backspace (`typo`)**: add `typo: { atChar, wrongText, pauseSec: 0.34, backspaceSec: 0.45 }` on 1 emotionally charged line (e.g., types `"forgot you"` → brief pause → rapid backspace → types real confession `"still think about you"`).
-  - **Auto-Closing Brackets (`autoCloseBrackets: true`)**: active automatically for unclosed `(`, `[`, `{`, `"` pairs.
-  - **Mechanical Keyboard SFX (`typingSfxVolume: 0.12`)**: crisp procedural PBT thock + Enter + Backspace WAVs bundled in `public/sfx/` (set `0` to turn off).
-- **Auto-Clamped Popups & Tooltips**: both `AutocompletePopup` and `HoverTooltip` automatically clamp inside the active camera viewport so they never clip off-screen.
+- **Viral Creative Hooks (pick 1–3 tastefully per song — never stack conflicting typing modifiers on the same line!)**:
+  - **Copilot/Cursor AI Ghost Text (`ghostText`)**: `{ atChar, text, showFromSec, acceptAtSec }` renders translucent italic AI completion + `Tab ↹` badge ahead of caret, then snaps it in instantaneously at `acceptAtSec` with a crisp Tab SFX.
+  - **Git Diff Plot-Twist (`gitDiff`)**: `{ kind: 'removed' | 'added', activateAtSec }` turns an old promise line crimson with `-` gutter & strikethrough (`removed`), followed by an emerald `+` rewrite line (`added`).
+  - **Mid-Song Tab Switch (`tabSwitches` on `SongScript`)**: `[{ atSec, fileName, secondaryTab?, functionBreadcrumb?, language? }]` switches the active IDE tab at the chorus/beat drop (e.g. `2023.ts` → `2026.ts`).
+  - **Word/Phrase Cadence Cues (`cadenceCues`)**: `[{ atChar, atSec }, ...]` pins exact words inside a line to exact vocal seconds (ideal for dramatic pauses or fast rap/jedag-jedug bursts).
+  - **Typo + Backspace (`typo`)**: `{ atChar, wrongText, pauseSec: 0.34, backspaceSec: 0.45 }` types an emotional mistake → pauses → rapidly backspaces → types the real confession.
+  - **Auto-Closing Brackets (`autoCloseBrackets: true`)** & **Mechanical Keyboard SFX (`typingSfxVolume: 0.12`)**.
+- **Auto-Clamped Popups & Tooltips**: both `AutocompletePopup` and `HoverTooltip` automatically clamp inside the active Curved-OLED camera viewport.
 - Keep `defaultAudioStartSec` rounded to a multiple of `0.05` and `songCredit: ''`.
 
-### Step 5: Mandatory Visual Verification Before Full Render
-1. Run `npm run typecheck` (`npx tsc --noEmit` — must exit 0).
-2. Render 4 keyframe PNG stills (`npx remotion still MainComposition <scratch>/check_*.png --frame=<f>`) covering: (a) autocomplete popup, (b) typo/warning/auto-close moment, (c) climax flare + hover tooltip, (d) wide zoom-out (plus Curved OLED check). Confirm zero Zod schema warnings.
-3. Inspect all 4 stills via `read_file`.
+### Step 5: Mandatory Pre-Render Audit & Visual Verification
+1. **Run Pre-Render Song Auditor (<1s)** — catches UTF-8 mojibake, timing overlaps, out-of-bounds `anchorChar`, premature tooltips, and Curved-OLED width risks BEFORE rendering:
+   ```bash
+   node "<skill-dir>/scripts/audit_song.mjs" --song "<project>/src/song.ts"
+   ```
+2. Run `npm run typecheck` (`npx tsc --noEmit` — must exit 0).
+3. Render 4 keyframe PNG stills (`npx remotion still MainComposition <scratch>/check_*.png --frame=<f>`) covering: (a) autocomplete / ghostText moment, (b) typo / gitDiff / warning moment, (c) climax flare + hover tooltip, (d) wide zoom-out. Confirm zero Zod schema warnings and inspect all 4 stills via `read_file`.
 
-### Step 6: One-Command Smart Render (`render_video.mjs` / `npm run render:*`)
-Use the built-in cross-platform render CLI (automatically reuses cached Chrome Headless Shell, applies Curved OLED `lenscorrection`, encodes anti-compression H.264 High@4.2 `bf=2` `bt709` AAC `320k 48kHz` `+faststart`, verifies with `ffprobe`, and copies cleanly to destination):
+### Step 6: One-Command Universal All-Device Render (`render_video.mjs` / `npm run render`)
+Uses hardware-adaptive RAM/CPU concurrency (safe on 4–8 GB laptops), reuses cached Chrome Headless Shell, applies Curved OLED `lenscorrection`, encodes **Universal `1080×1920 @ 30fps` `H.264 High@4.1` `bf=2` `refs=2` `yuv420p` `setsar=1` `bt709` `crf=14` `maxrate=8M` `g=60` `AAC 256k 48kHz` `+faststart`**, verifies with `ffprobe`, and copies cleanly to destination:
 ```bash
-# Default — 1 single 60fps Curved OLED TikTok/Reels/Shorts HD file:
-node scripts/render.mjs --mode tiktok --name "<song-slug>" --copy-to "~/Downloads/Video"
+# Default — 1 Universal All-Device 30fps Curved OLED Cinema-HD file (zero lag on every phone):
+node scripts/render.mjs --name "<song-slug>" --copy-to "~/Downloads/Video"
 
-# Native 120fps Master + 60fps TikTok HD (2 files, uses calculateMetadata automatically):
-node scripts/render.mjs --mode 120fps --name "<song-slug>" --copy-to "~/Downloads/Video"
-
-# Flat 3D (no curved lens) or Silent LRC-synced render:
-node scripts/render.mjs --mode tiktok --flat --name "<song-slug>" --copy-to "~/Downloads/Video"
-node scripts/render.mjs --mode tiktok --silent --name "<song-slug>" --copy-to "~/Downloads/Video"
+# Optional higher frame rates, Flat 3D, or Silent LRC-synced render:
+node scripts/render.mjs --fps 60 --name "<song-slug>" --copy-to "~/Downloads/Video"
+node scripts/render.mjs --fps 120 --name "<song-slug>" --copy-to "~/Downloads/Video"
+node scripts/render.mjs --flat --name "<song-slug>" --copy-to "~/Downloads/Video"
+node scripts/render.mjs --silent --name "<song-slug>" --copy-to "~/Downloads/Video"
 ```
 **Watch & listen to the final `.mp4` directly with `read_file`** to verify audio sync, clean bottom margin, and pacing, then share clickable links.

@@ -6,7 +6,7 @@ import { CodeLyricProps, CodeLyricPropsSchema } from './schema';
 import { ALT_SONG, MAIN_SONG } from './song';
 import { StylePresetId } from './types';
 
-const DEFAULT_FPS = 60;
+const DEFAULT_FPS = 30;
 const WIDTH = 1080;
 const HEIGHT = 1920;
 
@@ -17,7 +17,7 @@ const mainP = STYLE_PRESETS[MAIN_STYLE];
 const altP = STYLE_PRESETS[ALT_STYLE];
 
 const resolveMetadata = (durationSec: number) => ({ props }: { props: CodeLyricProps }) => {
-  const fps = props.targetFps === '120' ? 120 : 60;
+  const fps = props.targetFps === '120' ? 120 : props.targetFps === '30' ? 30 : 60;
   return {
     fps,
     durationInFrames: Math.round(durationSec * fps),
@@ -65,7 +65,7 @@ export const RemotionRoot: React.FC = () => {
           cameraTilt: mainP.cameraTilt,
           dofStrength: mainP.dofStrength,
           chromaticBoost: mainP.chromaticBoost,
-          targetFps: '60',
+          targetFps: '30',
           autoCloseBrackets: true,
           typingSfxVolume: 0.12,
           showSubtitles: false,
@@ -109,7 +109,7 @@ export const RemotionRoot: React.FC = () => {
           cameraTilt: altP.cameraTilt,
           dofStrength: altP.dofStrength,
           chromaticBoost: altP.chromaticBoost,
-          targetFps: '60',
+          targetFps: '30',
           autoCloseBrackets: true,
           typingSfxVolume: 0.12,
           showSubtitles: false,

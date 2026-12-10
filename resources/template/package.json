@@ -1,18 +1,19 @@
 {
   "name": "code-lyric-video-remotion",
-  "version": "8.0.0",
+  "version": "8.2.0",
   "private": true,
-  "description": "3D Curved-OLED IDE Code Lyric Video Engine (Remotion v8.0.0 — 10 Signature Styles)",
+  "description": "3D Curved-OLED IDE Code Lyric Video Engine (Remotion v8.1.0 — Universal All-Device TikTok HD)",
   "scripts": {
     "studio": "remotion studio",
     "dev": "remotion studio",
     "typecheck": "tsc --noEmit",
-    "render": "node scripts/render.mjs --mode tiktok",
-    "render:tiktok": "node scripts/render.mjs --mode tiktok",
-    "render:flat": "node scripts/render.mjs --mode tiktok --flat",
-    "render:120fps": "node scripts/render.mjs --mode 120fps",
-    "render:silent": "node scripts/render.mjs --mode tiktok --silent",
-    "render:alt": "node scripts/render.mjs --mode tiktok --comp AltComposition"
+    "render": "node scripts/render.mjs",
+    "render:tiktok": "node scripts/render.mjs",
+    "render:flat": "node scripts/render.mjs --flat",
+    "render:silent": "node scripts/render.mjs --silent",
+    "render:60fps": "node scripts/render.mjs --fps 60",
+    "render:120fps": "node scripts/render.mjs --fps 120",
+    "render:alt": "node scripts/render.mjs --comp AltComposition"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.290",

@@ -389,11 +389,13 @@ export function makeTokenShadow(
   palette: ThemePalette,
   kind: TokenKind,
   intensity: number,
-  scaleFactor = 1
+  scaleFactor = 1,
+  singlePass = false
 ): string {
   const { glow } = palette.tokens[kind];
   const r1 = Math.round(8 * intensity * scaleFactor);
-  const r2 = Math.round(22 * intensity * scaleFactor);
   if (intensity <= 0.01) return 'none';
+  if (singlePass) return `0 0 ${r1}px ${glow}`;
+  const r2 = Math.round(22 * intensity * scaleFactor);
   return `0 0 ${r1}px ${glow}, 0 0 ${r2}px ${glow}`;
 }

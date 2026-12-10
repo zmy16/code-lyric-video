@@ -94,10 +94,11 @@ const RealAudioWrapper: React.FC<{
   };
 
   if (audioData) {
-    // Time-consistent 9-tap Gaussian temporal smoothing kernel (scales identically across 60fps & 120fps)
+    // Fast time-consistent 5-tap Gaussian temporal smoothing (works identically across 30/60/120fps)
     const fpsScale = fps / 60;
-    const offsets = [-6, -4, -2, -1, 0, 1, 2, 4, 6].map((o) => Math.round(o * fpsScale));
-    const weights = [0.04, 0.09, 0.14, 0.17, 0.22, 0.17, 0.14, 0.09, 0.04];
+    const rawOffsets = [-4, -2, 0, 2, 4];
+    const weights = [0.1, 0.22, 0.36, 0.22, 0.1];
+    const offsets = rawOffsets.map((o) => Math.round(o * fpsScale));
     let wSum = 0;
     let bassAcc = 0;
     let vocalAcc = 0;

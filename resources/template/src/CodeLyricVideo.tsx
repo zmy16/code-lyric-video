@@ -86,7 +86,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
   );
 
   const sfxEvents = useMemo(
-    () => getAllSfxEvents(script, props.timingOffsetSec),
+    () => getAllSfxEvents(script, props.timingOffsetSec, 0.036),
     [script, props.timingOffsetSec]
   );
 
@@ -166,7 +166,19 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
 
   const activeLineIdx = getActiveLineIndex(script.lines, timeSec);
   const activeLine = script.lines[activeLineIdx];
-  const activeCaret = getSmoothCaretState(activeLine, timeSec);
+  // Compute all line carets ONCE per frame (reused across CodeLine, AutocompletePopup, HoverTooltip & Minimap!)
+  const lineCarets = script.lines.map((line) => getSmoothCaretState(line, timeSec));
+  const activeCaret = lineCarets[activeLineIdx];
+  const wideFocusStopDown =
+    1 -
+    smootherstep(
+      interpolate(
+        timeSec,
+        [script.wideZoomOutSec - 0.2, script.wideZoomOutSec + 1.8],
+        [0, 1],
+        { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+      )
+    );
 
   const { errorCount, warnCount } = useMemo(() => {
     let errors = 0;
@@ -204,6 +216,22 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
   const isErrorMoment =
     activeLine.inlineBadge?.severity === 'error' ||
     activeLine.tokens.some((t) => t.kind === 'macro' || t.kind === 'errorText');
+
+  // Optional mid-song IDE tab switch (e.g. 2023.ts -> 2026.ts on beat drop / chorus)
+  let activeFileName = props.fileName;
+  let activeSecondaryTab = props.secondaryTab;
+  let activeBreadcrumb = script.functionBreadcrumb;
+  let activeLanguage = props.language;
+  if (script.tabSwitches && script.tabSwitches.length > 0) {
+    for (const sw of script.tabSwitches) {
+      if (timeSec >= sw.atSec) {
+        activeSecondaryTab = sw.secondaryTab ?? activeFileName;
+        activeFileName = sw.fileName;
+        if (sw.functionBreadcrumb) activeBreadcrumb = sw.functionBreadcrumb;
+        if (sw.language) activeLanguage = sw.language;
+      }
+    }
+  }
 
   return (
     <AudioReactiveScene
@@ -289,9 +317,8 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                   backgroundColor: palette.editorBg,
                   borderRadius: effectiveEditorStyle === 'terminal-tty' ? 8 * R : 18 * R,
                   border: `${R}px solid ${palette.chromeBorder}`,
-                  boxShadow: `0 ${40 * R}px ${120 * R}px rgba(0, 0, 0, 0.92), 0 0 ${Math.round(
-                    74 * R * effectiveGlow
-                  )}px rgba(${amb1}, 0.13)`,
+                  // Lightweight border glow (avoids 240px CPU Skia shadow rasterization over 9.3M px!)
+                  boxShadow: `0 0 ${Math.round(28 * R * effectiveGlow)}px rgba(${amb1}, 0.16)`,
                   overflow: 'hidden',
                   textRendering: 'geometricPrecision',
                   WebkitFontSmoothing: 'antialiased',
@@ -304,10 +331,10 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
               >
                 <IdeChrome
                   username={props.username}
-                  fileName={props.fileName}
-                  secondaryTab={props.secondaryTab}
-                  functionBreadcrumb={script.functionBreadcrumb}
-                  language={props.language}
+                  fileName={activeFileName}
+                  secondaryTab={activeSecondaryTab}
+                  functionBreadcrumb={activeBreadcrumb}
+                  language={activeLanguage}
                   palette={palette}
                   glowIntensity={effectiveGlow}
                   editorStyle={effectiveEditorStyle}
@@ -324,7 +351,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                   }}
                 >
                   {script.lines.map((line, idx) => {
-                    const caret = getSmoothCaretState(line, timeSec);
+                    const caret = lineCarets[idx];
                     const hasStarted = line.preTyped || timeSec >= line.startSec;
                     const isActive = idx === activeLineIdx;
                     const activeWeight = getLineActiveWeight(
@@ -333,26 +360,19 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                       timeSec
                     );
 
-                    const wideFocusStopDown =
-                      1 -
-                      smootherstep(
-                        interpolate(
-                          timeSec,
-                          [script.wideZoomOutSec - 0.2, script.wideZoomOutSec + 1.8],
-                          [0, 1],
-                          { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
-                        )
-                      );
                     const lineDist = Math.abs(idx - activeLineIdx);
+                    // Skip heavy blur & reflection rasterization on lines far outside the close-up viewport
+                    const isFarOffscreen = cam.zoom > 1.45 && lineDist > 5;
                     const rawDof =
                       lineDist <= 0.5
                         ? 0
                         : Math.min(2.6, (lineDist - 0.65) * 0.72);
-                    const dofBlurPx =
-                      rawDof *
-                      (1 - activeWeight) *
-                      effectiveDof *
-                      wideFocusStopDown;
+                    const dofBlurPx = isFarOffscreen
+                      ? 0
+                      : rawDof *
+                        (1 - activeWeight) *
+                        effectiveDof *
+                        wideFocusStopDown;
 
                     return (
                       <CodeLine
@@ -370,7 +390,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                         fps={fps}
                         palette={palette}
                         glowIntensity={effectiveGlow}
-                        reflectionOpacity={effectiveReflection}
+                        reflectionOpacity={isFarOffscreen ? 0 : effectiveReflection}
                         vocalEnergy={audio.vocal}
                         bassEnergy={audio.bass}
                         showGitGutter={effectiveShowGitGutter}
@@ -390,7 +410,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                   {/* Floating IntelliSense Autocomplete Popups (Static Camera-Anchored Auto-Clamp — ZERO sliding, ZERO clipping!) */}
                   {script.lines.map((line, idx) => {
                     if (!line.autocomplete) return null;
-                    const caret = getSmoothCaretState(line, timeSec);
+                    const caret = lineCarets[idx];
                     const typedPrefixLen = Math.max(
                       0,
                       caret.typedCount - line.autocomplete.anchorChar
@@ -454,7 +474,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                       return null;
                     }
                     const fullText = getLinePlainText(line);
-                    const caret = getSmoothCaretState(line, timeSec);
+                    const caret = lineCarets[idx];
                     const isLineComplete =
                       line.preTyped ||
                       (caret.typedCount >= fullText.length && caret.overrideText === undefined);
@@ -606,7 +626,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                       }}
                     >
                       {script.lines.map((mLine, mIdx) => {
-                        const mCaret = getSmoothCaretState(mLine, timeSec);
+                        const mCaret = lineCarets[mIdx];
                         const ratio = Math.min(1, mCaret.typedCount / 42);
                         const isErrLine =
                           mLine.gitStatus === 'error' ||
@@ -712,21 +732,12 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
               />
             )}
 
-            {/* Shallow Depth-of-Field Top/Bottom Cinema Framing */}
+            {/* Combined Cinema Framing + Radial Vignette (single full-screen compositor pass!) */}
             <AbsoluteFill
               style={{
                 pointerEvents: 'none',
                 background:
-                  'linear-gradient(to bottom, rgba(3,3,6,0.92) 0%, rgba(3,3,6,0.38) 12%, rgba(3,3,6,0) 27%, rgba(3,3,6,0) 73%, rgba(3,3,6,0.44) 88%, rgba(3,3,6,0.95) 100%)',
-              }}
-            />
-
-            {/* Radial Cinema Vignette */}
-            <AbsoluteFill
-              style={{
-                pointerEvents: 'none',
-                background:
-                  'radial-gradient(ellipse 84% 72% at 50% 50%, transparent 52%, rgba(2, 2, 5, 0.78) 100%)',
+                  'linear-gradient(to bottom, rgba(3,3,6,0.92) 0%, rgba(3,3,6,0.38) 12%, rgba(3,3,6,0) 27%, rgba(3,3,6,0) 73%, rgba(3,3,6,0.44) 88%, rgba(3,3,6,0.95) 100%), radial-gradient(ellipse 84% 72% at 50% 50%, transparent 52%, rgba(2, 2, 5, 0.78) 100%)',
               }}
             />
 
