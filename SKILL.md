@@ -26,6 +26,12 @@ Creates viral-grade vertical (`1080x1920`, **1 Universal All-Device `30fps` `H.2
 
 Ships with **10 distinct signature styles**, **auto-style detection (confirmed with user)**, **Zero-Wait runtime/browser caching**, **pre-render `audit_song.mjs` validator**, **auto audio slicer + `-14 LUFS` normalizer (`slice_audio.mjs`)**, **remix onset detector (`detect_onsets.mjs`)**, **one-command rendering (`render_video.mjs`)**, **auto-clamped popups/tooltips**, **Copilot/Cursor AI Ghost Text (`ghostText`)**, **Git Diff Plot-Twist (`gitDiff`)**, **Mid-Song Tab Switch (`tabSwitches`)**, **Phrase Cadence Cues (`cadenceCues`)**, **Typo + Backspace (`typo`)**, **VS Code auto-closing brackets**, and **optional mechanical keyboard SFX**.
 
+## Prerequisites
+- **Node.js 20+** (required for Remotion and all cross-platform `.mjs` scripts)
+- **FFmpeg** (required for audio slicing, `-14 LUFS` loudness normalization, Curved OLED lens optics, and H.264 High@4.1 encoding)
+- **Remotion & Chrome Headless Shell**: **NO manual install required** — automatically installed once on the first project (`npm install`), then cached and reused in `< 2s` for every subsequent song.
+- **Optional**: `yt-dlp` (only for direct YouTube URL audio downloads) and local `whisper` CLI (optional auto-transcription for non-LRCLIB remixes).
+
 ## Quick Reference: The 10 Selectable Styles
 
 Read [references/style-catalog.md](./references/style-catalog.md) for full visual specs and unique syntax blueprints before writing `src/song.ts`.

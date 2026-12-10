@@ -106,9 +106,14 @@ Unduh file `code-lyric-video.skill` dari halaman [GitHub Releases](https://githu
 
 ## Prasyarat (Prerequisites)
 
-- **Node.js 20+** (untuk Remotion dan seluruh CLI `.mjs` cross-platform)
-- **FFmpeg** (`winget install Gyan.FFmpeg` di Windows / `brew install ffmpeg` di macOS / `sudo apt install ffmpeg` di Linux)
-- **yt-dlp** *(opsional — hanya diperlukan jika ingin mengekstrak audio langsung dari YouTube URL; pastikan selalu terbaru lewat `pip install -U yt-dlp`)*
+- **Wajib**:
+  - **Node.js 20+** — untuk menjalankan Remotion dan seluruh CLI `.mjs` cross-platform.
+  - **FFmpeg** — untuk potong audio, normalisasi `-14 LUFS`, optik Curved OLED, dan encoding H.264 High@4.1 (`winget install Gyan.FFmpeg` di Windows / `brew install ffmpeg` di macOS / `sudo apt install ffmpeg` di Linux).
+- **Otomatis (Tidak Perlu Install Manual)**:
+  - **Remotion & Chrome Headless Shell (~131 MB)** — otomatis terpasang sekali oleh AI agent pada pembuatan video pertama, lalu otomatis di-cache dan dipakai ulang dalam `< 2 detik` untuk lagu-lagu berikutnya.
+- **Opsional**:
+  - **yt-dlp** — hanya dibutuhkan jika ingin mengunduh audio langsung dari YouTube URL (`pip install -U yt-dlp`).
+  - **Whisper CLI lokal** — opsional untuk auto-transcribe timestamp lagu remix yang tidak ada di LRCLIB (`detect_onsets.mjs --whisper`).
 
 ---
 
