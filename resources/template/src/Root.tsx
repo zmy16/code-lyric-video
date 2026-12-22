@@ -69,6 +69,7 @@ export const RemotionRoot: React.FC = () => {
           autoCloseBrackets: true,
           typingSfxVolume: 0.12,
           showSubtitles: false,
+          showSafeZone: false,
           clockBadge: '02:22',
         }}
       />
@@ -113,6 +114,7 @@ export const RemotionRoot: React.FC = () => {
           autoCloseBrackets: true,
           typingSfxVolume: 0.12,
           showSubtitles: false,
+          showSafeZone: false,
           clockBadge: '02:22',
         }}
       />

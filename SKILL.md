@@ -11,20 +11,23 @@ description: >-
   with -14 LUFS loudness normalization, remix onset detector, one-command render
   CLI, curved monitor optics, f/1.4 shallow DOF blur, C3 600Hz physics gimbal,
   VS Code smooth caret, keyboard Enter/Tab IntelliSense autocomplete, Copilot/Cursor
-  AI Ghost Text completion, Git Diff plot-twist strikethrough, mid-song IDE tab
+  AI Ghost Text completion, Git Diff plot-twist strikethrough, Ctrl+/ comment-out,
+  inline bilingual translation comments, live Terminal typing, mid-song IDE tab
   switches, word/phrase cadence cues, viral typo+backspace hooks, auto-closing
-  brackets, optional mechanical keyboard SFX, auto-clamped tooltips/popups,
-  red/amber squiggles, Error Lens badges, highlight boxes, and live FFT audio
+  brackets, optional mechanical keyboard SFX, 2x2 preview contact sheet with
+  TikTok/Reels Safe-Zone HUD, auto-cover thumbnail PNG, native FFmpeg cinema
+  color-grading & micro film-grain, auto-clamped tooltips/popups, red/amber
+  squiggles, Error Lens badges, highlight boxes, and live FFT audio
   reactivity. Use whenever the user asks to create a coding lyric video,
   code-typing lyric reel/TikTok, Remotion lyric IDE animation, or video lirik
   coding / typography VS Code 3D for any song.
 ---
 
-# Code Lyric Video v8.2.0
+# Code Lyric Video v8.3.0
 
 Creates viral-grade vertical (`1080x1920`, **1 Universal All-Device `30fps` `H.264 High@4.1` Curved-OLED Cinema-HD** default that plays with zero lag on every phone from iPhone flagship to budget Android while getting 2× more bits-per-frame under TikTok's bitrate cap; optional `--fps 60` / `--fps 120`; zero watermark) 3D curved-monitor code-typing lyric videos in Remotion — 100% cross-platform (**Windows, macOS, Linux** via pure Node.js `.mjs` scripts).
 
-Ships with **10 distinct signature styles**, **auto-style detection (confirmed with user)**, **Zero-Wait runtime/browser caching**, **pre-render `audit_song.mjs` validator**, **auto audio slicer + `-14 LUFS` normalizer (`slice_audio.mjs`)**, **remix onset detector (`detect_onsets.mjs`)**, **one-command rendering (`render_video.mjs`)**, **auto-clamped popups/tooltips**, **Copilot/Cursor AI Ghost Text (`ghostText`)**, **Git Diff Plot-Twist (`gitDiff`)**, **Mid-Song Tab Switch (`tabSwitches`)**, **Phrase Cadence Cues (`cadenceCues`)**, **Typo + Backspace (`typo`)**, **VS Code auto-closing brackets**, and **optional mechanical keyboard SFX**.
+Ships with **10 distinct signature styles**, **auto-style detection (confirmed with user)**, **Zero-Wait runtime/browser caching**, **pre-render `audit_song.mjs` validator**, **auto audio slicer + `-14 LUFS` normalizer (`slice_audio.mjs`)**, **remix onset detector (`detect_onsets.mjs`)**, **one-command rendering + 2×2 Safe-Zone preview sheet + auto-cover PNG + native FFmpeg cinema color-grading & micro grain (`render_video.mjs`)**, **auto-clamped popups/tooltips**, **Copilot/Cursor AI Ghost Text (`ghostText`)**, **Git Diff Plot-Twist (`gitDiff`)**, **Ctrl+/ Comment-Out (`commentOut`)**, **Bilingual Micro-Comment (`translationComment`)**, **Live Terminal Typing**, **Mid-Song Tab Switch (`tabSwitches`)**, **Phrase Cadence Cues (`cadenceCues`)**, **Typo + Backspace (`typo`)**, **VS Code auto-closing brackets**, and **optional mechanical keyboard SFX**.
 
 ## Prerequisites
 - **Node.js 20+** (required for Remotion and all cross-platform `.mjs` scripts)
@@ -110,31 +113,38 @@ Read [references/style-catalog.md](./references/style-catalog.md) and [reference
 - **Viral Creative Hooks (pick 1–3 tastefully per song — never stack conflicting typing modifiers on the same line!)**:
   - **Copilot/Cursor AI Ghost Text (`ghostText`)**: `{ atChar, text, showFromSec, acceptAtSec }` renders translucent italic AI completion + `Tab ↹` badge ahead of caret, then snaps it in instantaneously at `acceptAtSec` with a crisp Tab SFX.
   - **Git Diff Plot-Twist (`gitDiff`)**: `{ kind: 'removed' | 'added', activateAtSec }` turns an old promise line crimson with `-` gutter & strikethrough (`removed`), followed by an emerald `+` rewrite line (`added`).
-  - **Mid-Song Tab Switch (`tabSwitches` on `SongScript`)**: `[{ atSec, fileName, secondaryTab?, functionBreadcrumb?, language? }]` switches the active IDE tab at the chorus/beat drop (e.g. `2023.ts` → `2026.ts`).
+  - **Ctrl+/ Comment-Out (`commentOut`)**: `{ selectAtSec, commentAtSec, prefix? }` highlights the line with a blue VS Code block selection, flashes a `Ctrl + /` keycap pill, and dims it into an italic `// ` (or `# ` for Python) comment — ideal for *letting go* moments.
+  - **Bilingual Micro-Comment (`translationComment`)**: subtle italic trailing comment (`// "terjemahan singkat"`) that fades in right after a foreign/regional lyric finishes typing.
+  - **Live Terminal Typing (`terminalLogs`)**: `cmd`, `warn`, `error`, and `dim` lines in `TERMINAL` mode now type out live with a blinking block cursor during the wide zoom-out.
+  - **Mid-Song Tab Switch (`tabSwitches` on `SongScript`)**: `[{ atSec, fileName, secondaryTab?, functionBreadcrumb?, language? }]` switches the active IDE tab, Terminal prompt, and StatusBar at the chorus/beat drop (e.g. `2023.ts` → `2026.ts`).
   - **Word/Phrase Cadence Cues (`cadenceCues`)**: `[{ atChar, atSec }, ...]` pins exact words inside a line to exact vocal seconds (ideal for dramatic pauses or fast rap/jedag-jedug bursts).
   - **Typo + Backspace (`typo`)**: `{ atChar, wrongText, pauseSec: 0.34, backspaceSec: 0.45 }` types an emotional mistake → pauses → rapidly backspaces → types the real confession.
   - **Auto-Closing Brackets (`autoCloseBrackets: true`)** & **Mechanical Keyboard SFX (`typingSfxVolume: 0.12`)**.
 - **Auto-Clamped Popups & Tooltips**: both `AutocompletePopup` and `HoverTooltip` automatically clamp inside the active Curved-OLED camera viewport.
 - Keep `defaultAudioStartSec` rounded to a multiple of `0.05` and `songCredit: ''`.
 
-### Step 5: Mandatory Pre-Render Audit & Visual Verification
-1. **Run Pre-Render Song Auditor (<1s)** — catches UTF-8 mojibake, timing overlaps, out-of-bounds `anchorChar`, premature tooltips, and Curved-OLED width risks BEFORE rendering:
+### Step 5: Mandatory Pre-Render Audit & 2×2 Safe-Zone Contact-Sheet Check
+1. **Run Pre-Render Song Auditor (<1s)** — catches UTF-8 mojibake, timing overlaps, out-of-bounds `anchorChar`, premature tooltips, invalid `commentOut`, and Curved-OLED width risks BEFORE rendering:
    ```bash
    node "<skill-dir>/scripts/audit_song.mjs" --song "<project>/src/song.ts"
    ```
 2. Run `npm run typecheck` (`npx tsc --noEmit` — must exit 0).
-3. Render 4 keyframe PNG stills (`npx remotion still MainComposition <scratch>/check_*.png --frame=<f>`) covering: (a) autocomplete / ghostText moment, (b) typo / gitDiff / warning moment, (c) climax flare + hover tooltip, (d) wide zoom-out. Confirm zero Zod schema warnings and inspect all 4 stills via `read_file`.
+3. **Render 1 single 2×2 Contact-Sheet PNG with TikTok/Reels Safe-Zone HUD** (automatically picks autocomplete/ghostText, special effect, climax flare/tooltip, and wide zoom-out frames, applies Curved OLED preview, and cleans up all temp stills):
+   ```bash
+   node scripts/render.mjs --preview --safe-zone --name "<song-slug>"
+   ```
+   Inspect `out/<song-slug>-preview-sheet-safe.png` via `read_file` to verify zero Zod schema warnings, clean typography, and zero overlap with TikTok's right buttons or bottom caption bar!
 
 ### Step 6: One-Command Universal All-Device Render (`render_video.mjs` / `npm run render`)
-Uses hardware-adaptive RAM/CPU concurrency (safe on 4–8 GB laptops), reuses cached Chrome Headless Shell, applies Curved OLED `lenscorrection`, encodes **Universal `1080×1920 @ 30fps` `H.264 High@4.1` `bf=2` `refs=2` `yuv420p` `setsar=1` `bt709` `crf=14` `maxrate=8M` `g=60` `AAC 256k 48kHz` `+faststart`**, verifies with `ffprobe`, and copies cleanly to destination:
+Uses hardware-adaptive RAM/CPU concurrency (safe on 4–8 GB laptops), reuses cached Chrome Headless Shell, applies Curved OLED `lenscorrection` + native FFmpeg style color-grading (`--grade auto`) & analog micro film-grain (zero Chromium overhead), encodes **Universal `1080×1920 @ 30fps` `H.264 High@4.1` `bf=2` `refs=2` `yuv420p` `setsar=1` `bt709` `crf=14` `maxrate=8M` `g=60` `AAC 256k 48kHz` `+faststart`**, removes raw intermediate automatically, optionally extracts a razor-sharp **Cover Thumbnail PNG (`--thumb`)**, verifies with `ffprobe`, and copies cleanly to destination:
 ```bash
-# Default — 1 Universal All-Device 30fps Curved OLED Cinema-HD file (zero lag on every phone):
-node scripts/render.mjs --name "<song-slug>" --copy-to "~/Downloads/Video"
+# Default — 1 Universal All-Device 30fps Curved OLED Cinema-HD file + Cover PNG:
+node scripts/render.mjs --name "<song-slug>" --thumb --copy-to "~/Downloads/Video"
 
-# Optional higher frame rates, Flat 3D, or Silent LRC-synced render:
+# Optional higher frame rates, Flat 3D, custom grade, or Silent LRC-synced render:
 node scripts/render.mjs --fps 60 --name "<song-slug>" --copy-to "~/Downloads/Video"
 node scripts/render.mjs --fps 120 --name "<song-slug>" --copy-to "~/Downloads/Video"
-node scripts/render.mjs --flat --name "<song-slug>" --copy-to "~/Downloads/Video"
+node scripts/render.mjs --flat --grade none --name "<song-slug>" --copy-to "~/Downloads/Video"
 node scripts/render.mjs --silent --name "<song-slug>" --copy-to "~/Downloads/Video"
 ```
 **Watch & listen to the final `.mp4` directly with `read_file`** to verify audio sync, clean bottom margin, and pacing, then share clickable links.

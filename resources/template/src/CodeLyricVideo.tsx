@@ -400,6 +400,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                         wrongCharStart={caret.wrongCharStart}
                         isBackspacing={caret.isBackspacing}
                         autoCloseBrackets={props.autoCloseBrackets}
+                        language={activeLanguage}
                         camX={cam.x}
                         camZoom={cam.zoom}
                         viewportWidth={width}
@@ -678,8 +679,8 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                 {/* Bottom Terminal / Problems Drawer (hidden when panelMode === 'none') */}
                 <TerminalPanel
                   username={props.username}
-                  fileName={props.fileName}
-                  language={props.language}
+                  fileName={activeFileName}
+                  language={activeLanguage}
                   palette={palette}
                   logs={script.terminalLogs}
                   timeSec={timeSec}
@@ -693,7 +694,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                 {/* Live VS Code Status Bar */}
                 {effectiveShowStatusBar && (
                   <StatusBar
-                    language={props.language}
+                    language={activeLanguage}
                     palette={palette}
                     activeLine={activeLine.lineNumber}
                     activeCol={activeLine.indent + activeCaret.typedCount + 1}
@@ -718,19 +719,7 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
               />
             )}
 
-            {/* Optional Subtle 35mm Cinema Film Grain Overlay (Noir Zen / Crimson Crash / Amber Vinyl) */}
-            {effectiveSurfaceFx === 'film-grain' && (
-              <AbsoluteFill
-                style={{
-                  pointerEvents: 'none',
-                  opacity: masterOpacity * 0.06,
-                  backgroundImage:
-                    'repeating-radial-gradient(circle at 20% 30%, rgba(255,255,255,0.22) 0, rgba(0,0,0,0) 2px)',
-                  backgroundSize: '6px 6px',
-                  transform: `translate(${((frame * 17) % 6) - 3}px, ${((frame * 29) % 6) - 3}px)`,
-                }}
-              />
-            )}
+            {/* Film-grain is applied natively in FFmpeg (--grain / auto on noir-zen & amber-vinyl) for 0ms Chromium overhead */}
 
             {/* Combined Cinema Framing + Radial Vignette (single full-screen compositor pass!) */}
             <AbsoluteFill
@@ -783,6 +772,74 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
               >
                 {props.songCredit}
               </div>
+            )}
+
+            {/* Preview-Only TikTok / Reels / Shorts Safe-Zone HUD (ALWAYS false in final renders!) */}
+            {props.showSafeZone && (
+              <AbsoluteFill style={{ pointerEvents: 'none', zIndex: 999 }}>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 130,
+                    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                    borderBottom: '2px dashed rgba(248, 113, 113, 0.72)',
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    justifyContent: 'center',
+                    paddingBottom: 10,
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 16,
+                    color: 'rgba(254, 202, 202, 0.92)',
+                  }}
+                >
+                  TOP UI SAFE ZONE (130px)
+                </div>
+                <div
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 860,
+                    width: 148,
+                    height: 690,
+                    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+                    borderLeft: '2px dashed rgba(251, 191, 36, 0.72)',
+                    borderTop: '2px dashed rgba(251, 191, 36, 0.72)',
+                    borderBottom: '2px dashed rgba(251, 191, 36, 0.72)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 14,
+                    color: 'rgba(254, 243, 199, 0.92)',
+                  }}
+                >
+                  LIKES / SHARE
+                </div>
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: 340,
+                    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+                    borderTop: '2px dashed rgba(248, 113, 113, 0.72)',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'center',
+                    paddingTop: 12,
+                    fontFamily: "'JetBrains Mono', monospace",
+                    fontSize: 16,
+                    color: 'rgba(254, 202, 202, 0.92)',
+                  }}
+                >
+                  BOTTOM CAPTION / AUDIO SAFE ZONE (340px)
+                </div>
+              </AbsoluteFill>
             )}
           </AbsoluteFill>
         );

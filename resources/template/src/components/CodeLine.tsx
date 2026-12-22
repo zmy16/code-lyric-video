@@ -14,7 +14,7 @@ import {
   STAGE_WIDTH_1X,
 } from '../layout';
 import { makeTokenShadow, ThemePalette } from '../themes';
-import { CodeToken, getLinePlainText, ScriptLine, TokenKind } from '../types';
+import { CodeToken, getLinePlainText, LanguageId, ScriptLine, TokenKind } from '../types';
 
 export const FONT_SIZE = FONT_SIZE_1X * R;
 export const CHAR_WIDTH = CHAR_WIDTH_1X * R;
@@ -49,6 +49,8 @@ interface CodeLineProps {
   isBackspacing?: boolean;
   /** Render translucent VS Code auto-closing pairs (e.g. `")`, `))`) right of the caret */
   autoCloseBrackets?: boolean;
+  /** Active language for language-aware commentOut prefix ('// ' vs '# ') */
+  language?: LanguageId;
   /** Active camera X & zoom in 1x stage coords for automatic anti-clipping tooltip clamping */
   camX?: number;
   camZoom?: number;
@@ -130,6 +132,7 @@ export const CodeLine: React.FC<CodeLineProps> = ({
   wrongCharStart = -1,
   isBackspacing = false,
   autoCloseBrackets = true,
+  language = 'typescript',
   camX = STAGE_WIDTH_1X * 0.5,
   camZoom = 1,
   viewportWidth = 1080,
@@ -201,6 +204,44 @@ export const CodeLine: React.FC<CodeLineProps> = ({
     : 0;
   const isDiffRemoved = line.gitDiff?.kind === 'removed' && gitDiffProgress > 0.02;
   const isDiffAdded = line.gitDiff?.kind === 'added' && gitDiffProgress > 0.02;
+
+  // Optional VS Code Ctrl+/ block-select -> comment-out choreography
+  const co = line.commentOut;
+  const isCommentSelecting = Boolean(co && timeSec >= co.selectAtSec && timeSec < co.commentAtSec);
+  const commentSelectOpacity = isCommentSelecting
+    ? interpolate(timeSec, [co!.selectAtSec, co!.selectAtSec + 0.14], [0, 1], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      })
+    : 0;
+  const commentOutProgress = co
+    ? interpolate(timeSec, [co.commentAtSec, co.commentAtSec + 0.22], [0, 1], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      })
+    : 0;
+  const isCommentedOut = commentOutProgress > 0.02;
+  const commentPrefix = co?.prefix ?? (language === 'python' ? '# ' : '// ');
+  const commentKeycapOpacity =
+    co && timeSec >= co.commentAtSec - 0.18 && timeSec <= co.commentAtSec + 0.55
+      ? interpolate(
+          timeSec,
+          [co.commentAtSec - 0.18, co.commentAtSec - 0.02, co.commentAtSec + 0.34, co.commentAtSec + 0.55],
+          [0, 1, 1, 0],
+          { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+        )
+      : 0;
+
+  // Optional subtle inline bilingual translation micro-comment (fades in after line finishes typing)
+  const transCommentStart = line.preTyped ? 0.2 : line.endSec + 0.08;
+  const transCommentOpacity =
+    line.translationComment && isLineComplete && timeSec >= transCommentStart
+      ? interpolate(timeSec, [transCommentStart, transCommentStart + 0.28], [0, 1], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : 0;
+  const commentShiftPx = isCommentedOut ? commentPrefix.length * CHAR_WIDTH * commentOutProgress : 0;
 
   const activeKind =
     overrideText !== undefined && wrongCharStart >= 0 && overrideText.length > wrongCharStart
@@ -438,6 +479,26 @@ export const CodeLine: React.FC<CodeLineProps> = ({
           />
         ))}
 
+        {/* Optional VS Code Block Selection Highlight right before Ctrl+/ Comment-Out */}
+        {commentSelectOpacity > 0.01 && (
+          <span
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: indentPx - 4 * R,
+              top: -2 * R,
+              width: fullWidthPx + 10 * R,
+              height: textLineHeight + 4 * R,
+              borderRadius: 5 * R,
+              backgroundColor: 'rgba(56, 189, 248, 0.22)',
+              border: `${R}px solid rgba(56, 189, 248, 0.52)`,
+              opacity: commentSelectOpacity,
+              pointerEvents: 'none',
+              zIndex: 2,
+            }}
+          />
+        )}
+
         {/* Optional VS Code Word Selection / Occurrence Highlight Boxes (NEVER draws over untyped air!) */}
         {line.highlightSpans &&
           overrideText === undefined &&
@@ -499,26 +560,46 @@ export const CodeLine: React.FC<CodeLineProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               zIndex: 3,
-              opacity: isDiffRemoved ? 1 - 0.28 * gitDiffProgress : 1,
+              opacity: isCommentedOut
+                ? 1 - 0.44 * commentOutProgress
+                : isDiffRemoved
+                ? 1 - 0.28 * gitDiffProgress
+                : 1,
+              fontStyle: isCommentedOut ? 'italic' : 'normal',
               textDecoration: isDiffRemoved ? 'line-through' : 'none',
               textDecorationColor: isDiffRemoved ? 'rgba(248, 81, 73, 0.72)' : undefined,
               textDecorationThickness: isDiffRemoved ? `${2 * R}px` : undefined,
             }}
           >
+            {isCommentedOut && (
+              <span
+                style={{
+                  color: palette.tokens.comment.color,
+                  opacity: commentOutProgress,
+                  fontStyle: 'italic',
+                }}
+              >
+                {commentPrefix}
+              </span>
+            )}
             {isSettledLine
               ? line.tokens.map((tok, tIdx) => (
                   <span
                     key={`t-${tIdx}`}
                     style={{
-                      color: palette.tokens[tok.kind].color,
-                      textShadow: makeTokenShadow(
-                        palette,
-                        tok.kind,
-                        effectiveGlow * (0.72 + activeWeight * 0.46),
-                        R,
-                        useSinglePassGlow
-                      ),
-                      fontStyle: tok.kind === 'comment' ? 'italic' : 'normal',
+                      color: isCommentedOut
+                        ? palette.tokens.comment.color
+                        : palette.tokens[tok.kind].color,
+                      textShadow: isCommentedOut
+                        ? 'none'
+                        : makeTokenShadow(
+                            palette,
+                            tok.kind,
+                            effectiveGlow * (0.72 + activeWeight * 0.46),
+                            R,
+                            useSinglePassGlow
+                          ),
+                      fontStyle: tok.kind === 'comment' || isCommentedOut ? 'italic' : 'normal',
                     }}
                   >
                     {tok.text}
@@ -691,12 +772,76 @@ export const CodeLine: React.FC<CodeLineProps> = ({
           </div>
         )}
 
+        {/* Brief Ctrl + / Keycap Pill during Comment-Out */}
+        {commentKeycapOpacity > 0.01 && (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left: indentPx + fullWidthPx + commentShiftPx + 18 * R,
+              top: 0,
+              height: textLineHeight,
+              display: 'inline-flex',
+              alignItems: 'center',
+              opacity: commentKeycapOpacity,
+              pointerEvents: 'none',
+              zIndex: 5,
+            }}
+          >
+            <span
+              style={{
+                fontFamily: "'Inter', sans-serif",
+                fontSize: 13 * R,
+                fontWeight: 700,
+                letterSpacing: '0.03em',
+                padding: `${3 * R}px ${9 * R}px`,
+                borderRadius: 6 * R,
+                color: 'rgba(226, 232, 240, 0.88)',
+                backgroundColor: 'rgba(56, 189, 248, 0.16)',
+                border: `${R}px solid rgba(56, 189, 248, 0.42)`,
+              }}
+            >
+              Ctrl + /
+            </span>
+          </div>
+        )}
+
+        {/* Optional Subtle Inline Bilingual Translation Micro-Comment */}
+        {line.translationComment && transCommentOpacity > 0.01 && (
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              left:
+                indentPx +
+                fullWidthPx +
+                commentShiftPx +
+                (line.inlineBadge && badgeEnter > 0.01
+                  ? (badgeText.length * 10.5 + 56) * R
+                  : 24 * R),
+              top: 0,
+              height: textLineHeight,
+              display: 'inline-flex',
+              alignItems: 'center',
+              fontFamily: "'JetBrains Mono', monospace",
+              fontSize: 18 * R,
+              fontStyle: 'italic',
+              color: palette.tokens.comment.color,
+              opacity: transCommentOpacity * (isCommentedOut ? 0.48 : 0.72),
+              pointerEvents: 'none',
+              zIndex: 3,
+            }}
+          >
+            {language === 'python' ? `# ${line.translationComment}` : `// ${line.translationComment}`}
+          </div>
+        )}
+
         {/* Inline Error Lens / Clock Pill Badge */}
         {line.inlineBadge && badgeEnter > 0.01 && (
           <div
             style={{
               position: 'absolute',
-              left: indentPx + fullWidthPx + 20 * R,
+              left: indentPx + fullWidthPx + commentShiftPx + 20 * R,
               top: 0,
               height: textLineHeight,
               display: 'inline-flex',
@@ -753,11 +898,12 @@ export const CodeLine: React.FC<CodeLineProps> = ({
           <div
             style={{
               position: 'absolute',
-              left: indentPx + line.squiggle.startChar * CHAR_WIDTH,
+              left: indentPx + commentShiftPx + line.squiggle.startChar * CHAR_WIDTH,
               top: textLineHeight - R,
               width: squiggleFullWidth * squiggleProgress,
               height: 10 * R,
               overflow: 'hidden',
+              opacity: isCommentedOut ? 1 - commentOutProgress : 1,
               zIndex: 4,
               pointerEvents: 'none',
               filter: `drop-shadow(0 0 ${Math.round(6 * R * effectiveGlow)}px ${
@@ -801,7 +947,7 @@ export const CodeLine: React.FC<CodeLineProps> = ({
               alignItems: 'center',
               transform: 'scaleY(-0.76)',
               transformOrigin: 'center center',
-              opacity: lineReflectionOpacity,
+              opacity: lineReflectionOpacity * (isCommentedOut ? 1 - 0.55 * commentOutProgress : 1),
               // Blur reflection on the active crisp line only (skip redundant double-blur on already-DOF-blurred background lines!)
               filter:
                 dofBlurPx <= 0.22 && activeWeight > 0.05
@@ -815,13 +961,20 @@ export const CodeLine: React.FC<CodeLineProps> = ({
               zIndex: 1,
             }}
           >
+            {isCommentedOut && (
+              <span style={{ color: palette.tokens.comment.color, fontStyle: 'italic' }}>
+                {commentPrefix}
+              </span>
+            )}
             {isSettledLine
               ? line.tokens.map((tok, tIdx) => (
                   <span
                     key={`rt-${tIdx}`}
                     style={{
-                      color: palette.tokens[tok.kind].color,
-                      fontStyle: tok.kind === 'comment' ? 'italic' : 'normal',
+                      color: isCommentedOut
+                        ? palette.tokens.comment.color
+                        : palette.tokens[tok.kind].color,
+                      fontStyle: tok.kind === 'comment' || isCommentedOut ? 'italic' : 'normal',
                     }}
                   >
                     {tok.text}

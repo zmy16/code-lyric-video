@@ -156,6 +156,15 @@ export interface GitDiffSpec {
   activateAtSec?: number;
 }
 
+export interface CommentOutSpec {
+  /** Second when VS Code blue block selection highlights the line before commenting it out */
+  selectAtSec: number;
+  /** Exact second when Ctrl+/ comments out the line into dimmed italic comment style */
+  commentAtSec: number;
+  /** Optional comment prefix override (defaults to '// ' for Rust/TS/Go, '# ' for Python) */
+  prefix?: string;
+}
+
 export interface CadenceCueSpec {
   /** Character index inside the line's plain text */
   atChar: number;
@@ -201,6 +210,10 @@ export interface ScriptLine {
   ghostText?: GhostTextSpec;
   /** Optional Git Diff plot-twist highlight ('removed' strikethrough or 'added' emerald) */
   gitDiff?: GitDiffSpec;
+  /** Optional VS Code Ctrl+/ block-select -> comment-out moment (ideal for letting-go lines) */
+  commentOut?: CommentOutSpec;
+  /** Optional subtle inline bilingual translation micro-comment (e.g. 'kau pikir aku sudah lupa?') */
+  translationComment?: string;
   /** Optional word/phrase-level timing anchors for exact vocal cadence sync */
   cadenceCues?: CadenceCueSpec[];
   camera: CameraHint;

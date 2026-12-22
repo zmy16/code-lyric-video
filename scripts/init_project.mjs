@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-platform (Windows, macOS, Linux) Zero-Wait Remotion Project Scaffolder (v8.0.0).
+ * Cross-platform (Windows, macOS, Linux) Zero-Wait Remotion Project Scaffolder (v8.3.0).
  *
  * - Copies resources/template cleanly to --target
  * - Pre-configures --style (01..10) in src/Root.tsx
@@ -142,14 +142,14 @@ console.log(
   JSON.stringify(
     {
       ok: true,
-      version: '8.0.0',
+      version: '8.3.0',
       targetDir: absTarget,
       stylePreset,
       zeroWaitRuntimeLinked: Boolean(linkedRuntime),
       linkedNodeModules: linkedRuntime,
       nextStep: linkedRuntime
-        ? 'Runtime linked in <1s (zero npm install needed)! Edit src/song.ts, add audio to public/, then run `npm run render:tiktok`.'
-        : 'Run `npm install --no-audit --no-fund` once, edit src/song.ts, then run `npm run render:tiktok`.',
+        ? 'Runtime linked in <1s (zero npm install needed)! Edit src/song.ts, add audio to public/, run `npm run preview:safe` to verify, then `npm run render`.'
+        : 'Run `npm install --no-audit --no-fund` once, edit src/song.ts, run `npm run preview:safe` to verify, then `npm run render`.',
     },
     null,
     2

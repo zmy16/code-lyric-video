@@ -1,4 +1,4 @@
-# code-lyric-video v8.2.0
+# code-lyric-video v8.3.0
 
 AI Agent Skill cross-platform (**Windows, macOS, Linux**) untuk **Antigravity, Claude Code, Codex, Cursor, dan Remotion** guna membuat video lirik coding vertikal **`1080×1920`** bergaya 3D Curved-OLED IDE (**1 Mode Universal All-Device `30fps` `H.264 High@4.1` Cinema-HD** anti-lag di semua HP hingga Android kentang + opsi `60fps`/`120fps`, tanpa watermark) yang sinkron presisi dengan suara penyanyi.
 
@@ -14,11 +14,15 @@ AI Agent Skill cross-platform (**Windows, macOS, Linux**) untuk **Antigravity, C
   - **Render ~3.8× Lebih Cepat & Aman di Laptop 4–8 GB RAM** — token-grouped DOM fast path (13× lebih sedikit `<span>`), off-screen culling, hardware-aware RAM/CPU concurrency, dan opsi `--fps 60` / `--fps 120` tetap tersedia bila dibutuhkan.
 - **10 Signature Cinema Styles (`01`–`10`)** — masing-masing memadukan IDE chrome (`vscode-classic`, `zen-minimal`, `neovim-hud`, `terminal-tty`, `cursor-ai`, `apple-xcode`), OLED color palette, bottom drawer (`terminal`, `problems`, atau full-canvas `none`), surface FX (`crt-scanlines`, `film-grain`, `sakura-bokeh`), profil kamera 3D, serta code paradigm berbeda total agar setiap lagu punya identitas visual sendiri.
 - **Auto-Style Detection (Tetap Konfirmasi)** — `scripts/recommend_style.mjs` otomatis menganalisis artis, judul, nuansa genre, dan potongan lirik untuk merekomendasikan 1 style paling cocok beserta 3 opsi kontras sebelum proses render dimulai.
-- **Pre-Render Song Auditor (`scripts/audit_song.mjs`)** — validasi `src/song.ts` dalam `< 1 detik` sebelum render untuk menangkap karakter UTF-8 rusak/mojibake, tabrakan waktu antar baris, `anchorChar` meleset, premature tooltip/squiggle, konflik efek, dan risiko teks terpotong di Curved OLED.
+- **Pre-Render Song Auditor (`scripts/audit_song.mjs`) & 2×2 Safe-Zone Contact Sheet (`--preview --safe-zone`)** — validasi `src/song.ts` dalam `< 1 detik` (UTF-8 mojibake, tabrakan waktu, `anchorChar`, premature tooltip, konflik efek), lalu 1 perintah `npm run preview:safe` langsung menghasilkan **1 grid preview 2×2** lengkap dengan garis bantu Safe-Zone UI TikTok/Reels/Shorts (otomatis mati di video final) + opsi `--thumb` untuk mengekspor **cover PNG** tajam otomatis.
 - **Efek Viral Baru & Cinema Optics**:
   - **Copilot / Cursor AI Ghost Text (`ghostText`)** — teks saran AI abu-abu transparan + badge `Tab ↹` muncul di depan kursor, lalu langsung menyala saat ditekan `Tab`.
   - **Git Diff Plot-Twist (`gitDiff`)** — baris lama berubah merah tercoret (`-` strikethrough) diikuti baris baru hijau (`+`) untuk lirik kontras/plot-twist.
-  - **Mid-Song IDE Tab Switch (`tabSwitches`)** — pindah tab file otomatis saat beat drop/chorus (misal `2023.ts` → `2026.ts`).
+  - **Ctrl+/ Block-Select Comment-Out (`commentOut`)** — baris kenangan ter-select biru sejenak + flash badge `Ctrl + /`, lalu berubah menjadi komentar redup `// ...` (atau `# ...` di Python).
+  - **Bilingual Micro-Comment (`translationComment`)** — komentar terjemahan singkat miring di sisi kanan baris untuk lirik lagu asing/daerah.
+  - **Live Typing di Panel `TERMINAL`** — perintah & pesan error akhir ikut diketik karakter per karakter lengkap dengan kursor blok berkedip saat wide zoom-out.
+  - **Native FFmpeg Cinema Color Grading & Micro Film-Grain (`--grade auto`, `--grain`)** — karakter warna & grain 35mm halus per style diproses langsung di FFmpeg tanpa membebani CPU/RAM browser Chromium.
+  - **Mid-Song IDE Tab Switch (`tabSwitches`)** — pindah tab file, prompt terminal, dan status bar otomatis saat beat drop/chorus (misal `2023.ts` → `2026.ts`).
   - **Word/Phrase Cadence Cues (`cadenceCues`)** — jangkar timing per kata/frasa agar pengetikan 100% nempel pada jeda vokal panjang atau rap/jedag-jedug cepat.
   - **Typo + Backspace Hook (`typo`)** — mengetik kata yang salah/emosional → jeda ragu → backspace cepat dengan smooth caret mundur → mengetik lirik aslinya.
   - **Auto-Closing Brackets (`autoCloseBrackets`)**, **Mechanical Keyboard SFX (`typingSfxVolume`)**, **Curved OLED Monitor**, **`f/1.4` Shallow DOF Blur**, **Auto-Clamped Popups & Hover Tooltips**, **`C³` 600Hz Physics Gimbal**, **VS Code Smooth Caret**, **Pure Keyboard `Enter`/`Tab` Autocomplete**, dan live FFT Status Bar equalizer.
@@ -128,7 +132,7 @@ Agent akan otomatis menjalankan alur berikut:
 2. Mendeteksi style paling cocok (`01`–`10`) dan meminta konfirmasi pilihanmu,
 3. Memotong audio + normalisasi `-14 LUFS` (`slice_audio.mjs`) dan menarik timestamp lirik `.lrc` (lokal / LRCLIB / `detect_onsets.mjs` untuk remix),
 4. Melakukan Zero-Wait scaffold proyek & menulis kode orisinal sesuai code paradigm style pilihanmu (termasuk AI Ghost Text, Git Diff Plot-Twist, Tab Switch, Cadence Cues, Typo+Backspace, Auto-Closing Brackets, dan Mechanical SFX jika cocok),
-5. Menjalankan `audit_song.mjs` (<1s) + verifikasi keyframe stills sebelum merender 1 file **Universal All-Device 30fps Curved-OLED Cinema-HD** lewat 1 perintah `npm run render`.
+5. Menjalankan `audit_song.mjs` (<1s) + 2×2 Safe-Zone preview sheet (`npm run preview:safe`) sebelum merender 1 file **Universal All-Device 30fps Curved-OLED Cinema-HD** + cover PNG lewat 1 perintah `npm run render:thumb`.
 
 ---
 

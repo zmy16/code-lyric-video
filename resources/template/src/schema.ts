@@ -82,6 +82,7 @@ export const CodeLyricPropsSchema = z.object({
   autoCloseBrackets: z.boolean().describe('Auto-closing brackets & quotes seperti VS Code asli'),
   typingSfxVolume: z.number().min(0).max(0.5).step(0.02).describe('Volume klik keyboard mekanikal (0 = off, 0.12 = lembut)'),
   showSubtitles: z.boolean().describe('Tampilkan bisikan lirik kecil di bawah frame'),
+  showSafeZone: z.boolean().default(false).describe('Overlay garis bantu Safe-Zone TikTok/Reels/Shorts (khusus preview, matikan saat render final!)'),
   clockBadge: z.string().max(12).describe('Jam tengah malam (contoh: 03:26, kosongkan jika tidak perlu)'),
 });
 

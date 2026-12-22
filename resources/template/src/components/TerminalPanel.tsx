@@ -239,39 +239,79 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           {logs.map((log, i) => {
             const lineOpacity = interpolate(
               timeSec,
-              [log.appearAtSec, log.appearAtSec + 0.25],
+              [log.appearAtSec, log.appearAtSec + 0.18],
               [0, 1],
               { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
             );
 
             if (lineOpacity <= 0.01) return null;
 
+            // Determine whether this log is the latest visible line (gets blinking terminal block cursor)
+            let lastVisibleIdx = -1;
+            for (let j = 0; j < logs.length; j++) {
+              if (timeSec >= logs[j].appearAtSec) lastVisibleIdx = j;
+            }
+            const isLatestLog = i === lastVisibleIdx;
+            const blinkCursor = (
+              <span
+                style={{
+                  display: 'inline-block',
+                  width: 9 * R,
+                  height: 17 * R,
+                  marginLeft: 5 * R,
+                  verticalAlign: 'middle',
+                  backgroundColor:
+                    log.kind === 'error'
+                      ? palette.errorRed
+                      : log.kind === 'warn'
+                      ? palette.warnAmber
+                      : '#c084fc',
+                  opacity: 0.35 + 0.65 * Math.abs(Math.sin(timeSec * Math.PI * 2.2)),
+                  boxShadow: `0 0 ${Math.round(10 * R * glowIntensity)}px ${
+                    log.kind === 'error' ? palette.errorRed : 'rgba(192, 132, 252, 0.8)'
+                  }`,
+                }}
+              />
+            );
+
             if (log.kind === 'cmd') {
               const cmdText = log.text
                 .replace('__RUN__', langPreset.runCmdPrefix)
                 .replace('__FILE__', fileName);
+              const cmdDur = Math.max(0.35, Math.min(0.95, cmdText.length * 0.024));
               const typedLen = Math.floor(
                 interpolate(
                   timeSec,
-                  [log.appearAtSec, log.appearAtSec + 0.55],
+                  [log.appearAtSec, log.appearAtSec + cmdDur],
                   [0, cmdText.length],
                   { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
                 )
               );
+              const isTypingCmd = typedLen < cmdText.length;
               return (
-                <div key={i} style={{ opacity: lineOpacity, display: 'flex', gap: 10 * R }}>
+                <div key={i} style={{ opacity: lineOpacity, display: 'flex', alignItems: 'center', gap: 10 * R }}>
                   <span style={{ color: '#4ade80', fontWeight: 600 }}>
                     {username}@dev
                   </span>
                   <span style={{ color: '#38e8ff' }}>~/{upperProject}</span>
                   <span style={{ color: '#c084fc' }}>(main*)</span>
                   <span style={{ color: 'rgba(226, 232, 240, 0.55)' }}>$</span>
-                  <span style={{ color: '#f1f5f9' }}>{cmdText.slice(0, typedLen)}</span>
+                  <span style={{ color: '#f1f5f9' }}>
+                    {cmdText.slice(0, typedLen)}
+                    {(isTypingCmd || isLatestLog) && blinkCursor}
+                  </span>
                 </div>
               );
             }
 
             if (log.kind === 'warn') {
+              const typeDur = Math.max(0.28, Math.min(0.75, log.text.length * 0.016));
+              const typedLen = Math.floor(
+                interpolate(timeSec, [log.appearAtSec, log.appearAtSec + typeDur], [0, log.text.length], {
+                  extrapolateLeft: 'clamp',
+                  extrapolateRight: 'clamp',
+                })
+              );
               return (
                 <div key={i} style={{ opacity: lineOpacity }}>
                   <span
@@ -283,12 +323,22 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                   >
                     {log.prefix}{' '}
                   </span>
-                  <span style={{ color: 'rgba(253, 230, 138, 0.85)' }}>{log.text}</span>
+                  <span style={{ color: 'rgba(253, 230, 138, 0.85)' }}>
+                    {log.text.slice(0, typedLen)}
+                    {isLatestLog && blinkCursor}
+                  </span>
                 </div>
               );
             }
 
             if (log.kind === 'error') {
+              const typeDur = Math.max(0.32, Math.min(0.85, log.text.length * 0.018));
+              const typedLen = Math.floor(
+                interpolate(timeSec, [log.appearAtSec, log.appearAtSec + typeDur], [0, log.text.length], {
+                  extrapolateLeft: 'clamp',
+                  extrapolateRight: 'clamp',
+                })
+              );
               return (
                 <div key={i} style={{ opacity: lineOpacity }}>
                   <span
@@ -306,7 +356,8 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                       textShadow: `0 0 ${Math.round(8 * R * glowIntensity)}px rgba(255, 59, 92, 0.45)`,
                     }}
                   >
-                    {log.text}
+                    {log.text.slice(0, typedLen)}
+                    {isLatestLog && blinkCursor}
                   </span>
                 </div>
               );
@@ -316,36 +367,36 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               return (
                 <div key={i} style={{ opacity: lineOpacity }}>
                   <span style={{ color: '#38bdf8', fontWeight: 600 }}>{log.prefix}: </span>
-                  <span style={{ color: 'rgba(186, 230, 253, 0.76)' }}>{log.text}</span>
+                  <span style={{ color: 'rgba(186, 230, 253, 0.76)' }}>
+                    {log.text}
+                    {isLatestLog && blinkCursor}
+                  </span>
                 </div>
               );
             }
 
+            const dimDur = Math.max(0.35, Math.min(0.9, log.text.length * 0.02));
+            const dimTypedLen = Math.floor(
+              interpolate(timeSec, [log.appearAtSec, log.appearAtSec + dimDur], [0, log.text.length], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              })
+            );
             return (
               <div
                 key={i}
                 style={{
-                  opacity: lineOpacity * 0.8,
+                  opacity: lineOpacity * 0.85,
                   color: '#a78bfa',
                   fontStyle: 'italic',
                   marginTop: 2 * R,
                   textShadow: `0 0 ${Math.round(12 * R * glowIntensity)}px rgba(167, 139, 250, 0.65)`,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 6 * R,
                 }}
               >
-                <span>{log.text}</span>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    width: 9 * R,
-                    height: 17 * R,
-                    backgroundColor: '#c084fc',
-                    opacity: 0.35 + 0.65 * Math.abs(Math.sin(timeSec * Math.PI * 2)),
-                    boxShadow: `0 0 ${Math.round(10 * R * glowIntensity)}px rgba(192, 132, 252, 0.8)`,
-                  }}
-                />
+                <span>{log.text.slice(0, dimTypedLen)}</span>
+                {isLatestLog && blinkCursor}
               </div>
             );
           })}

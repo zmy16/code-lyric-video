@@ -85,14 +85,21 @@ try {
   try { fs.unlinkSync(tmpFile); } catch {}
 }
 
-// Collect all SongScript exports (SONG_SCRIPT, ALT_SONG_SCRIPT, or getSongScript('main'))
+// Collect all SongScript exports (MAIN_SONG, ALT_SONG, SONG_SCRIPT, ALT_SONG_SCRIPT, or getSongScript)
 const scripts = [];
-if (mod.SONG_SCRIPT) scripts.push({ name: 'SONG_SCRIPT', script: mod.SONG_SCRIPT });
-if (mod.ALT_SONG_SCRIPT && mod.ALT_SONG_SCRIPT !== mod.SONG_SCRIPT) {
-  scripts.push({ name: 'ALT_SONG_SCRIPT', script: mod.ALT_SONG_SCRIPT });
-}
+const seenScripts = new Set();
+const pushScript = (name, script) => {
+  if (script && typeof script === 'object' && !seenScripts.has(script)) {
+    seenScripts.add(script);
+    scripts.push({ name, script });
+  }
+};
+pushScript('MAIN_SONG', mod.MAIN_SONG);
+pushScript('ALT_SONG', mod.ALT_SONG);
+pushScript('SONG_SCRIPT', mod.SONG_SCRIPT);
+pushScript('ALT_SONG_SCRIPT', mod.ALT_SONG_SCRIPT);
 if (scripts.length === 0 && typeof mod.getSongScript === 'function') {
-  scripts.push({ name: 'main', script: mod.getSongScript('main') });
+  pushScript('main', mod.getSongScript('main'));
 }
 
 if (scripts.length === 0) {
@@ -226,6 +233,17 @@ for (const { name, script } of scripts) {
       }
     }
 
+    // Comment-out bounds & ordering
+    if (line.commentOut) {
+      const co = line.commentOut;
+      if (co.commentAtSec <= co.selectAtSec) {
+        errors.push(`${lp}: commentOut.commentAtSec (${co.commentAtSec}) must be > selectAtSec (${co.selectAtSec}).`);
+      }
+      if (!line.preTyped && co.selectAtSec < line.endSec - 0.1) {
+        warnings.push(`${lp}: commentOut.selectAtSec (${co.selectAtSec}s) starts before line finishes typing (${line.endSec}s).`);
+      }
+    }
+
     // Cadence cues monotonicity
     if (Array.isArray(line.cadenceCues) && line.cadenceCues.length > 0) {
       let lastC = 0;
@@ -240,7 +258,8 @@ for (const { name, script } of scripts) {
     }
 
     // Curved OLED viewport width warning
-    const totalCol = (line.indent || 0) + len;
+    const extraTransCols = line.translationComment ? line.translationComment.length + 5 : 0;
+    const totalCol = (line.indent || 0) + len + extraTransCols;
     if (totalCol > 56 && line.camera && line.camera.zoom >= 1.55) {
       warnings.push(`${lp}: long line (${totalCol} cols at zoom=${line.camera.zoom}) — verify edges in Curved OLED still.`);
     }
