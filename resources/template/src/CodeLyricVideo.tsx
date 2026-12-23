@@ -10,6 +10,7 @@ import { loadFont as loadJetBrainsMono } from '@remotion/google-fonts/JetBrainsM
 import { loadFont as loadInter } from '@remotion/google-fonts/Inter';
 import {
   CHAR_WIDTH_1X,
+  CHROME_HEIGHT_1X,
   CODE_TOP_PADDING_1X,
   FONT_SIZE_1X,
   GUTTER_WIDTH_1X,
@@ -63,7 +64,7 @@ function getLineActiveWeight(
 ): number {
   const line = lines[idx];
   const nextLine = idx + 1 < lines.length ? lines[idx + 1] : null;
-  const fadeDur = 0.28;
+  const fadeDur = 0.42;
 
   const enter =
     idx === 0
@@ -159,13 +160,24 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
   const rawTimeSec = frame / fps;
   const timeSec = Math.max(0, rawTimeSec + props.timingOffsetSec);
 
-  const breathX = Math.sin(rawTimeSec * 0.42) * 4.0;
-  const breathY = Math.cos(rawTimeSec * 0.34) * 3.0;
-  const breathTiltX = Math.sin(rawTimeSec * 0.36) * 0.5 * effectiveCameraTilt;
-  const breathTiltY = Math.cos(rawTimeSec * 0.28) * 0.65 * effectiveCameraTilt;
+  // Subtle calm Steadicam breathing (low-frequency micro drift = steady on mobile + lighter H.264 compression)
+  const breathX = Math.sin(rawTimeSec * 0.34) * 2.2;
+  const breathY = Math.cos(rawTimeSec * 0.28) * 1.8;
+  const breathTiltX = Math.sin(rawTimeSec * 0.3) * 0.28 * effectiveCameraTilt;
+  const breathTiltY = Math.cos(rawTimeSec * 0.24) * 0.34 * effectiveCameraTilt;
 
   const activeLineIdx = getActiveLineIndex(script.lines, timeSec);
   const activeLine = script.lines[activeLineIdx];
+  // Continuous floating-point optical focus plane derived from gimbal cam.y:
+  // produces a true cinema rack-focus pull between lines instead of a 1-frame integer DOF snap!
+  const focusLineFloat = Math.max(
+    0,
+    Math.min(
+      script.lines.length - 1,
+      (cam.y - CHROME_HEIGHT_1X - CODE_TOP_PADDING_1X - 14 - LINE_HEIGHT_1X * 0.42) /
+        LINE_HEIGHT_1X
+    )
+  );
   // Compute all line carets ONCE per frame (reused across CodeLine, AutocompletePopup, HoverTooltip & Minimap!)
   const lineCarets = script.lines.map((line) => getSmoothCaretState(line, timeSec));
   const activeCaret = lineCarets[activeLineIdx];
@@ -213,9 +225,17 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
       extrapolateRight: 'clamp',
     });
 
-  const isErrorMoment =
-    activeLine.inlineBadge?.severity === 'error' ||
-    activeLine.tokens.some((t) => t.kind === 'macro' || t.kind === 'errorText');
+  // Smooth error mood weight (prevents 1-frame ambient background color pop on line switch!)
+  let errorMoodWeight = 0;
+  for (let i = 0; i < script.lines.length; i++) {
+    const l = script.lines[i];
+    const isErrL =
+      l.inlineBadge?.severity === 'error' ||
+      l.tokens.some((t) => t.kind === 'macro' || t.kind === 'errorText');
+    if (isErrL) {
+      errorMoodWeight = Math.max(errorMoodWeight, getLineActiveWeight(script.lines, i, timeSec));
+    }
+  }
 
   // Optional mid-song IDE tab switch (e.g. 2023.ts -> 2026.ts on beat drop / chorus)
   let activeFileName = props.fileName;
@@ -243,11 +263,18 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
       sfxEvents={sfxEvents}
     >
       {(audio) => {
-        const [amb1, amb2] = isErrorMoment
-          ? palette.ambientError
-          : palette.ambientNormal;
-        const ambientPrimary = `rgba(${amb1}, ${(0.12 + audio.bass * 0.08).toFixed(3)})`;
-        const ambientSecondary = `rgba(${amb2}, ${(0.09 + audio.vocal * 0.07).toFixed(3)})`;
+        const parseRgb = (s: string) => s.split(',').map((n) => Number(n.trim()) || 0);
+        const lerpRgb = (a: string, b: string, t: number) => {
+          const ca = parseRgb(a);
+          const cb = parseRgb(b);
+          return `${Math.round(ca[0] + (cb[0] - ca[0]) * t)}, ${Math.round(
+            ca[1] + (cb[1] - ca[1]) * t
+          )}, ${Math.round(ca[2] + (cb[2] - ca[2]) * t)}`;
+        };
+        const amb1 = lerpRgb(palette.ambientNormal[0], palette.ambientError[0], errorMoodWeight);
+        const amb2 = lerpRgb(palette.ambientNormal[1], palette.ambientError[1], errorMoodWeight);
+        const ambientPrimary = `rgba(${amb1}, ${(0.11 + audio.bass * 0.06).toFixed(3)})`;
+        const ambientSecondary = `rgba(${amb2}, ${(0.08 + audio.vocal * 0.05).toFixed(3)})`;
 
         const stageScale = cam.zoom / R;
         const noPanelYShift = effectivePanelMode === 'none' ? 56 * R : 0;
@@ -360,17 +387,18 @@ export const CodeLyricVideo: React.FC<CodeLyricProps> = (props) => {
                       timeSec
                     );
 
-                    const lineDist = Math.abs(idx - activeLineIdx);
-                    // Skip heavy blur & reflection rasterization on lines far outside the close-up viewport
-                    const isFarOffscreen = cam.zoom > 1.45 && lineDist > 5;
+                    // Continuous rack-focus distance from smooth gimbal focus plane (ZERO 1-frame blur pop!)
+                    const lineDist = Math.abs(idx - focusLineFloat);
+                    // Skip heavy blur & reflection rasterization on lines outside the close-up viewport
+                    const isFarOffscreen = cam.zoom > 1.25 && lineDist > 4.2;
                     const rawDof =
-                      lineDist <= 0.5
+                      lineDist <= 0.55
                         ? 0
-                        : Math.min(2.6, (lineDist - 0.65) * 0.72);
+                        : Math.min(1.85, (lineDist - 0.55) * 0.56);
                     const dofBlurPx = isFarOffscreen
                       ? 0
                       : rawDof *
-                        (1 - activeWeight) *
+                        (1 - activeWeight * 0.85) *
                         effectiveDof *
                         wideFocusStopDown;
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-platform (Windows, macOS, Linux) Zero-Wait Remotion Project Scaffolder (v8.3.0).
+ * Cross-platform (Windows, macOS, Linux) Zero-Wait Remotion Project Scaffolder (v8.4.0).
  *
  * - Copies resources/template cleanly to --target
  * - Pre-configures --style (01..10) in src/Root.tsx
@@ -142,7 +142,7 @@ console.log(
   JSON.stringify(
     {
       ok: true,
-      version: '8.3.0',
+      version: '8.4.0',
       targetDir: absTarget,
       stylePreset,
       zeroWaitRuntimeLinked: Boolean(linkedRuntime),

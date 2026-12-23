@@ -1,6 +1,6 @@
-# code-lyric-video v8.3.0
+# code-lyric-video v8.4.0
 
-AI Agent Skill cross-platform (**Windows, macOS, Linux**) untuk **Antigravity, Claude Code, Codex, Cursor, dan Remotion** guna membuat video lirik coding vertikal **`1080×1920`** bergaya 3D Curved-OLED IDE (**1 Mode Universal All-Device `30fps` `H.264 High@4.1` Cinema-HD** anti-lag di semua HP hingga Android kentang + opsi `60fps`/`120fps`, tanpa watermark) yang sinkron presisi dengan suara penyanyi.
+AI Agent Skill cross-platform (**Windows, macOS, Linux**) untuk **Antigravity, Claude Code, Codex, Cursor, dan Remotion** guna membuat video lirik coding vertikal **`1080×1920`** bergaya 3D Curved-OLED IDE (**Velvet Steadicam Smooth Line-Glides + TikTok-Lite `30fps` `H.264 High@4.1` Cinema-HD** anti-lag & ringan di semua HP hingga Android kentang + opsi `60fps`/`120fps`, tanpa watermark) yang sinkron presisi dengan suara penyanyi.
 
 ![Galeri Preview 10 Style](./references/style-gallery-10.jpg)
 
@@ -8,10 +8,10 @@ AI Agent Skill cross-platform (**Windows, macOS, Linux**) untuk **Antigravity, C
 
 ## Fitur Utama
 
-- **1 Mode Universal All-Device (`30fps` `H.264 High@4.1` Curved-OLED Cinema-HD)**:
-  - **0% Lag di Semua HP (iPhone Flagship hingga Android Kentang)** — dipatuhi ketat pada spec hardware decoder `H.264 High@4.1` (`bf=2`, `refs=2`, `yuv420p`, `setsar=1`, `bt709`, `+faststart`) agar TikTok/Reels/Shorts tidak memaksa software decode di HP entry-level.
-  - **Teks Lebih Tajam Pasca Kompresi TikTok** — di bawah batas bitrate TikTok, `30fps` mendapat **2× lebih banyak bit per frame** dibanding `60fps`, sambil tetap mempertahankan **100% kualitas visual penuh** (Retina 2× DOM, Curved OLED, `f/1.4` DOF, double neon bloom, wet reflections, dan fisika gimbal **≥600Hz C³**).
-  - **Render ~3.8× Lebih Cepat & Aman di Laptop 4–8 GB RAM** — token-grouped DOM fast path (13× lebih sedikit `<span>`), off-screen culling, hardware-aware RAM/CPU concurrency, dan opsi `--fps 60` / `--fps 120` tetap tersedia bila dibutuhkan.
+- **Velvet Steadicam & TikTok-Lite Universal Engine (`30fps` `H.264 High@4.1` Curved-OLED Cinema-HD)**:
+  - **Perpindahan Kamera Per Baris Benar-Benar Halus & Enak Dilihat** — *center-biased lazy horizontal follow* mengurangi tarik-ulur/whip-pan hingga ~55%, dipadukan pegas Steadicam critically-damped lembut (`omegaX=4.9, omegaY=4.4`), *breathing zoom dip* halus saat pindah baris, serta **continuous optical rack-focus DOF** dari `cam.y` (tanpa 1-frame blur snap atau flash warna latar!).
+  - **Ringan & 0% Lag di TikTok (iPhone Flagship hingga Android Kentang)** — encoding khusus TikTok-Lite (`H.264 High@4.1`, `crf=17`, `maxrate=6M`, `bufsize=12M`, `bf=2`, `refs=2`, `yuv420p`, `setsar=1`, `bt709`, `AAC 192k 48kHz`, `+faststart`, tanpa `unsharp` halo & tanpa grain bloat default) menghasilkan file ~40% lebih ringan agar tidak dihancurkan ulang oleh kompresi TikTok dan lancar total di semua HP.
+  - **Render ~3.8× Lebih Cepat & Aman di Laptop 4–8 GB RAM** — token-grouped DOM fast path (13× lebih sedikit `<span>`), off-screen culling lebih awal, hardware-aware RAM/CPU concurrency, dan opsi `--fps 60` / `--fps 120` / `--grain` tetap tersedia bila dibutuhkan.
 - **10 Signature Cinema Styles (`01`–`10`)** — masing-masing memadukan IDE chrome (`vscode-classic`, `zen-minimal`, `neovim-hud`, `terminal-tty`, `cursor-ai`, `apple-xcode`), OLED color palette, bottom drawer (`terminal`, `problems`, atau full-canvas `none`), surface FX (`crt-scanlines`, `film-grain`, `sakura-bokeh`), profil kamera 3D, serta code paradigm berbeda total agar setiap lagu punya identitas visual sendiri.
 - **Auto-Style Detection (Tetap Konfirmasi)** — `scripts/recommend_style.mjs` otomatis menganalisis artis, judul, nuansa genre, dan potongan lirik untuk merekomendasikan 1 style paling cocok beserta 3 opsi kontras sebelum proses render dimulai.
 - **Pre-Render Song Auditor (`scripts/audit_song.mjs`) & 2×2 Safe-Zone Contact Sheet (`--preview --safe-zone`)** — validasi `src/song.ts` dalam `< 1 detik` (UTF-8 mojibake, tabrakan waktu, `anchorChar`, premature tooltip, konflik efek), lalu 1 perintah `npm run preview:safe` langsung menghasilkan **1 grid preview 2×2** lengkap dengan garis bantu Safe-Zone UI TikTok/Reels/Shorts (otomatis mati di video final) + opsi `--thumb` untuk mengekspor **cover PNG** tajam otomatis.

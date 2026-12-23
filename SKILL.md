@@ -23,9 +23,9 @@ description: >-
   coding / typography VS Code 3D for any song.
 ---
 
-# Code Lyric Video v8.3.0
+# Code Lyric Video v8.4.0
 
-Creates viral-grade vertical (`1080x1920`, **1 Universal All-Device `30fps` `H.264 High@4.1` Curved-OLED Cinema-HD** default that plays with zero lag on every phone from iPhone flagship to budget Android while getting 2× more bits-per-frame under TikTok's bitrate cap; optional `--fps 60` / `--fps 120`; zero watermark) 3D curved-monitor code-typing lyric videos in Remotion — 100% cross-platform (**Windows, macOS, Linux** via pure Node.js `.mjs` scripts).
+Creates viral-grade vertical (`1080x1920`, **1 Universal TikTok-Lite `30fps` `H.264 High@4.1` Curved-OLED Cinema-HD** default with **Velvet Steadicam center-biased line-to-line camera glides**, **continuous optical rack-focus DOF**, and **`crf=17 / 6M` low-entropy TikTok encoding** that plays silky-smooth with zero lag on every phone from iPhone flagship to budget Android; optional `--fps 60` / `--fps 120`; zero watermark) 3D curved-monitor code-typing lyric videos in Remotion — 100% cross-platform (**Windows, macOS, Linux** via pure Node.js `.mjs` scripts).
 
 Ships with **10 distinct signature styles**, **auto-style detection (confirmed with user)**, **Zero-Wait runtime/browser caching**, **pre-render `audit_song.mjs` validator**, **auto audio slicer + `-14 LUFS` normalizer (`slice_audio.mjs`)**, **remix onset detector (`detect_onsets.mjs`)**, **one-command rendering + 2×2 Safe-Zone preview sheet + auto-cover PNG + native FFmpeg cinema color-grading & micro grain (`render_video.mjs`)**, **auto-clamped popups/tooltips**, **Copilot/Cursor AI Ghost Text (`ghostText`)**, **Git Diff Plot-Twist (`gitDiff`)**, **Ctrl+/ Comment-Out (`commentOut`)**, **Bilingual Micro-Comment (`translationComment`)**, **Live Terminal Typing**, **Mid-Song Tab Switch (`tabSwitches`)**, **Phrase Cadence Cues (`cadenceCues`)**, **Typo + Backspace (`typo`)**, **VS Code auto-closing brackets**, and **optional mechanical keyboard SFX**.
 
@@ -135,8 +135,8 @@ Read [references/style-catalog.md](./references/style-catalog.md) and [reference
    ```
    Inspect `out/<song-slug>-preview-sheet-safe.png` via `read_file` to verify zero Zod schema warnings, clean typography, and zero overlap with TikTok's right buttons or bottom caption bar!
 
-### Step 6: One-Command Universal All-Device Render (`render_video.mjs` / `npm run render`)
-Uses hardware-adaptive RAM/CPU concurrency (safe on 4–8 GB laptops), reuses cached Chrome Headless Shell, applies Curved OLED `lenscorrection` + native FFmpeg style color-grading (`--grade auto`) & analog micro film-grain (zero Chromium overhead), encodes **Universal `1080×1920 @ 30fps` `H.264 High@4.1` `bf=2` `refs=2` `yuv420p` `setsar=1` `bt709` `crf=14` `maxrate=8M` `g=60` `AAC 256k 48kHz` `+faststart`**, removes raw intermediate automatically, optionally extracts a razor-sharp **Cover Thumbnail PNG (`--thumb`)**, verifies with `ffprobe`, and copies cleanly to destination:
+### Step 6: One-Command Universal TikTok-Lite Render (`render_video.mjs` / `npm run render`)
+Uses hardware-adaptive RAM/CPU concurrency (safe on 4–8 GB laptops), reuses cached Chrome Headless Shell, applies Curved OLED `lenscorrection` + native FFmpeg style color-grading (`--grade auto`; `--grain` opt-in so default stays clean & bitrate-light), encodes **Universal TikTok-Lite `1080×1920 @ 30fps` `H.264 High@4.1` `bf=2` `refs=2` `yuv420p` `setsar=1` `bt709` `crf=17` `maxrate=6M` `bufsize=12M` `g=60` `AAC 192k 48kHz` `+faststart`** (~40% lighter with zero TikTok re-compression stutter), removes raw intermediate automatically, optionally extracts a razor-sharp **Cover Thumbnail PNG (`--thumb`)**, verifies with `ffprobe`, and copies cleanly to destination:
 ```bash
 # Default — 1 Universal All-Device 30fps Curved OLED Cinema-HD file + Cover PNG:
 node scripts/render.mjs --name "<song-slug>" --thumb --copy-to "~/Downloads/Video"

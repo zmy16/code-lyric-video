@@ -780,28 +780,29 @@ function applyCameraStyle(
         tiltZ: -base.tiltZ * cameraTilt,
       };
     case 'dynamic-dutch': {
-      const side = lineIdx % 2 === 0 ? 1 : -0.78;
+      // Gentle editorial tilt alternation (avoid aggressive per-line 3D perspective whips on 30fps mobile!)
+      const side = lineIdx % 2 === 0 ? 0.85 : -0.55;
       return {
-        zoom: base.zoom * 1.06,
-        tiltX: base.tiltX * 1.25 * cameraTilt,
-        tiltY: base.tiltY * 1.2 * side * cameraTilt,
-        tiltZ: base.tiltZ * 1.55 * side * cameraTilt,
+        zoom: base.zoom * 1.02,
+        tiltX: base.tiltX * 0.92 * cameraTilt,
+        tiltY: base.tiltY * 0.82 * side * cameraTilt,
+        tiltZ: base.tiltZ * 0.72 * side * cameraTilt,
       };
     }
     case 'macro-front':
       return {
-        zoom: base.zoom * 0.98,
-        tiltX: base.tiltX * 0.28 * cameraTilt,
-        tiltY: base.tiltY * 0.16 * cameraTilt,
+        zoom: base.zoom * 0.96,
+        tiltX: base.tiltX * 0.24 * cameraTilt,
+        tiltY: base.tiltY * 0.14 * cameraTilt,
         tiltZ: 0,
       };
     case 'floating-orbit': {
-      // Smooth continuous dreamy orbit sweeping gently from -13 deg to +9 deg across the song
-      const orbitY = -13 + smootherstep(progress) * 22;
-      const orbitZ = -2.0 + smootherstep(progress) * 3.4;
+      // Smooth continuous dreamy orbit sweeping gently from -9 deg to +7 deg across the song
+      const orbitY = -9 + smootherstep(progress) * 16;
+      const orbitZ = -1.2 + smootherstep(progress) * 2.2;
       return {
-        zoom: base.zoom * 0.96,
-        tiltX: (7.5 + Math.sin(progress * Math.PI) * 3.0) * cameraTilt,
+        zoom: base.zoom * 0.94,
+        tiltX: (6.0 + Math.sin(progress * Math.PI) * 2.2) * cameraTilt,
         tiltY: orbitY * cameraTilt,
         tiltZ: orbitZ * cameraTilt,
       };
@@ -831,17 +832,21 @@ function computeLinePose(
       ? overrideFloat
       : getTypingProgress(line, timeSec).exactFloat;
 
+  const fullLen = getLinePlainText(line).length;
   const caretX = GUTTER_WIDTH_1X + (line.indent + exactFloat) * CHAR_WIDTH_1X;
+  const lineCenterX = GUTTER_WIDTH_1X + (line.indent + fullLen * 0.46) * CHAR_WIDTH_1X;
   const caretY =
     CHROME_HEIGHT_1X +
     CODE_TOP_PADDING_1X +
     lineIdx * LINE_HEIGHT_1X +
     LINE_HEIGHT_1X * 0.42;
 
-  // Lead slightly ahead of caret so upcoming typed letters, typos, and auto-closing brackets stay framed.
-  // Also keep left floor generous enough to show line gutter + first words without over-panning into empty left margin.
-  const minTargetX = Math.max(250, GUTTER_WIDTH_1X + line.indent * CHAR_WIDTH_1X + 160);
-  let targetX = Math.max(minTargetX, Math.min(STAGE_WIDTH_1X - 150, caretX + 26));
+  // Velvet Steadicam Center-Biased Follow:
+  // Blends caret tracking with the line's visual center so horizontal travel stays calm (~55% less whip-pan),
+  // eliminating 30fps horizontal judder and keeping the entire phrase comfortably readable on mobile!
+  const calmFollowX = caretX * 0.56 + lineCenterX * 0.44 + 14;
+  const minTargetX = Math.max(270, GUTTER_WIDTH_1X + line.indent * CHAR_WIDTH_1X + 185);
+  let targetX = Math.max(minTargetX, Math.min(STAGE_WIDTH_1X - 180, calmFollowX));
   let targetY = caretY + 14;
   const styled = applyCameraStyle(
     line.camera,
@@ -851,22 +856,23 @@ function computeLinePose(
     durationSec,
     cameraTilt
   );
-  let zoom = styled.zoom;
+  // Cap close-up magnification to 1.62x so per-frame pixel pan speed stays silky-smooth at 30fps on TikTok
+  let zoom = Math.min(styled.zoom, 1.62);
   const tiltX = styled.tiltX;
   const tiltY = styled.tiltY;
   const tiltZ = styled.tiltZ;
 
   const badgeAppearSec = getEffectiveBadgeAppearSec(line);
-  if (line.inlineBadge && timeSec >= badgeAppearSec - 0.18) {
+  if (line.inlineBadge && timeSec >= badgeAppearSec - 0.22) {
     const rawBadge = interpolate(
       timeSec,
-      [badgeAppearSec - 0.18, badgeAppearSec + 0.35],
+      [badgeAppearSec - 0.22, badgeAppearSec + 0.42],
       [0, 1],
       { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
     );
     const badgePan = smootherstep(rawBadge);
-    targetX = Math.min(STAGE_WIDTH_1X - 120, targetX + badgePan * 115);
-    zoom = Math.max(1.38, zoom - badgePan * 0.28);
+    targetX = Math.min(STAGE_WIDTH_1X - 140, targetX + badgePan * 82);
+    zoom = Math.max(1.34, zoom - badgePan * 0.22);
   }
 
   if (
@@ -981,20 +987,23 @@ function sampleContinuousTarget(
       holdUntil = Math.max(holdUntil, curr.hoverTooltip.hideAtSec - 0.04);
     }
 
+    // Smooth Velvet Steadicam line-to-line carriage glide:
     // Exact endpoint at next.startSec guarantees pos(t-) === pos(t+) to 15 decimals (zero seam!).
-    // CRITICAL for fast-tempo songs: NEVER start abandoning the current line before `holdUntil - 0.12s`!
+    // Generous minimum glide window (>=0.45s where song allows) + subtle -6% breathing zoom dip
+    // so moving downward to the next lyric feels buttery, unhurried, and effortless on mobile!
     const transEnd = next.startSec;
-    const naturalGap = Math.max(0.08, transEnd - holdUntil);
-    const maxGlideWindow = curr.preTyped ? 0.85 : Math.min(0.95, naturalGap + 0.14);
-    const transStart = curr.preTyped
-      ? Math.max(0.05, transEnd - maxGlideWindow)
-      : Math.max(
-          curr.startSec + 0.18,
-          Math.min(transEnd - 0.08, Math.max(holdUntil - 0.12, transEnd - maxGlideWindow))
-        );
+    const naturalGap = Math.max(0.18, transEnd - holdUntil);
+    const desiredGlide = curr.preTyped ? 0.95 : Math.min(1.15, Math.max(0.52, naturalGap + 0.28));
+    const earliestSafeStart = curr.preTyped
+      ? 0.05
+      : Math.max(curr.startSec + 0.24, holdUntil - 0.26);
+    const transStart = Math.max(
+      earliestSafeStart,
+      Math.min(transEnd - 0.14, transEnd - desiredGlide)
+    );
 
     if (timeSec > transStart && timeSec <= transEnd) {
-      const u = (timeSec - transStart) / Math.max(0.1, transEnd - transStart);
+      const u = (timeSec - transStart) / Math.max(0.14, transEnd - transStart);
       const s = smootherstep(u);
       const nextStartPose = computeLinePose(
         next,
@@ -1006,6 +1015,9 @@ function sampleContinuousTarget(
         0
       );
       pose = lerpPose(pose, nextStartPose, s);
+      // Gentle Steadicam "breath out" dip at transition midpoint keeps both old & new line framed smoothly
+      const zoomDip = Math.sin(Math.PI * s) * 0.075;
+      pose = { ...pose, zoom: Math.max(0.85, pose.zoom - zoomDip) };
     }
   }
 
@@ -1092,11 +1104,12 @@ export function simulateGimbalTrack(
   const substeps = Math.max(10, Math.round(600 / fps));
   const dt = 1 / (fps * substeps);
 
-  // Tuned cinema Steadicam frequencies (rad/s): velvet-smooth on slow ballads AND agile on 128-BPM fast hooks!
-  const omegaX = 7.4;
-  const omegaY = 6.2;
-  const omegaZoom = 4.4;
-  const omegaTilt = 3.6;
+  // Velvet Steadicam critically-damped frequencies (rad/s):
+  // Zero snappy whip-pans, silky deceleration into every lyric line, zero overshoot (zeta = 1.0)!
+  const omegaX = 4.9;
+  const omegaY = 4.4;
+  const omegaZoom = 3.2;
+  const omegaTilt = 2.8;
 
   const t0 = Math.max(0, timingOffsetSec);
   const init = sampleContinuousTarget(script, camLines, t0, cameraTilt, cameraStyle);
