@@ -1,138 +1,126 @@
-# code-lyric-video v8.4.0
+<h1 align="center">code-lyric-video</h1>
 
-AI Agent Skill cross-platform (**Windows, macOS, Linux**) untuk **Antigravity, Claude Code, Codex, Cursor, dan Remotion** guna membuat video lirik coding vertikal **`1080×1920`** bergaya 3D Curved-OLED IDE (**Velvet Steadicam Smooth Line-Glides + TikTok-Lite `30fps` `H.264 High@4.1` Cinema-HD** anti-lag & ringan di semua HP hingga Android kentang + opsi `60fps`/`120fps`, tanpa watermark) yang sinkron presisi dengan suara penyanyi.
+<p align="center">
+  Skill AI Agent untuk membuat video lirik coding 3D vertikal (TikTok, Reels, Shorts) secara otomatis — cukup kirim judul lagu, lirik, atau link YouTube.
+</p>
 
-![Galeri Preview 10 Style](./references/style-gallery-10.jpg)
+<p align="center">
+  <a href="https://github.com/zmy16/code-lyric-video/releases/latest">
+    <img alt="Latest Release" src="https://img.shields.io/github/v/release/zmy16/code-lyric-video?color=blue&label=release">
+  </a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-black">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
+</p>
 
----
-
-## Fitur Utama
-
-- **Velvet Steadicam & TikTok-Lite Universal Engine (`30fps` `H.264 High@4.1` Curved-OLED Cinema-HD)**:
-  - **Perpindahan Kamera Per Baris Benar-Benar Halus & Enak Dilihat** — *center-biased lazy horizontal follow* mengurangi tarik-ulur/whip-pan hingga ~55%, dipadukan pegas Steadicam critically-damped lembut (`omegaX=4.9, omegaY=4.4`), *breathing zoom dip* halus saat pindah baris, serta **continuous optical rack-focus DOF** dari `cam.y` (tanpa 1-frame blur snap atau flash warna latar!).
-  - **Ringan & 0% Lag di TikTok (iPhone Flagship hingga Android Kentang)** — encoding khusus TikTok-Lite (`H.264 High@4.1`, `crf=17`, `maxrate=6M`, `bufsize=12M`, `bf=2`, `refs=2`, `yuv420p`, `setsar=1`, `bt709`, `AAC 192k 48kHz`, `+faststart`, tanpa `unsharp` halo & tanpa grain bloat default) menghasilkan file ~40% lebih ringan agar tidak dihancurkan ulang oleh kompresi TikTok dan lancar total di semua HP.
-  - **Render ~3.8× Lebih Cepat & Aman di Laptop 4–8 GB RAM** — token-grouped DOM fast path (13× lebih sedikit `<span>`), off-screen culling lebih awal, hardware-aware RAM/CPU concurrency, dan opsi `--fps 60` / `--fps 120` / `--grain` tetap tersedia bila dibutuhkan.
-- **10 Signature Cinema Styles (`01`–`10`)** — masing-masing memadukan IDE chrome (`vscode-classic`, `zen-minimal`, `neovim-hud`, `terminal-tty`, `cursor-ai`, `apple-xcode`), OLED color palette, bottom drawer (`terminal`, `problems`, atau full-canvas `none`), surface FX (`crt-scanlines`, `film-grain`, `sakura-bokeh`), profil kamera 3D, serta code paradigm berbeda total agar setiap lagu punya identitas visual sendiri.
-- **Auto-Style Detection (Tetap Konfirmasi)** — `scripts/recommend_style.mjs` otomatis menganalisis artis, judul, nuansa genre, dan potongan lirik untuk merekomendasikan 1 style paling cocok beserta 3 opsi kontras sebelum proses render dimulai.
-- **Pre-Render Song Auditor (`scripts/audit_song.mjs`) & 2×2 Safe-Zone Contact Sheet (`--preview --safe-zone`)** — validasi `src/song.ts` dalam `< 1 detik` (UTF-8 mojibake, tabrakan waktu, `anchorChar`, premature tooltip, konflik efek), lalu 1 perintah `npm run preview:safe` langsung menghasilkan **1 grid preview 2×2** lengkap dengan garis bantu Safe-Zone UI TikTok/Reels/Shorts (otomatis mati di video final) + opsi `--thumb` untuk mengekspor **cover PNG** tajam otomatis.
-- **Efek Viral Baru & Cinema Optics**:
-  - **Copilot / Cursor AI Ghost Text (`ghostText`)** — teks saran AI abu-abu transparan + badge `Tab ↹` muncul di depan kursor, lalu langsung menyala saat ditekan `Tab`.
-  - **Git Diff Plot-Twist (`gitDiff`)** — baris lama berubah merah tercoret (`-` strikethrough) diikuti baris baru hijau (`+`) untuk lirik kontras/plot-twist.
-  - **Ctrl+/ Block-Select Comment-Out (`commentOut`)** — baris kenangan ter-select biru sejenak + flash badge `Ctrl + /`, lalu berubah menjadi komentar redup `// ...` (atau `# ...` di Python).
-  - **Bilingual Micro-Comment (`translationComment`)** — komentar terjemahan singkat miring di sisi kanan baris untuk lirik lagu asing/daerah.
-  - **Live Typing di Panel `TERMINAL`** — perintah & pesan error akhir ikut diketik karakter per karakter lengkap dengan kursor blok berkedip saat wide zoom-out.
-  - **Native FFmpeg Cinema Color Grading & Micro Film-Grain (`--grade auto`, `--grain`)** — karakter warna & grain 35mm halus per style diproses langsung di FFmpeg tanpa membebani CPU/RAM browser Chromium.
-  - **Mid-Song IDE Tab Switch (`tabSwitches`)** — pindah tab file, prompt terminal, dan status bar otomatis saat beat drop/chorus (misal `2023.ts` → `2026.ts`).
-  - **Word/Phrase Cadence Cues (`cadenceCues`)** — jangkar timing per kata/frasa agar pengetikan 100% nempel pada jeda vokal panjang atau rap/jedag-jedug cepat.
-  - **Typo + Backspace Hook (`typo`)** — mengetik kata yang salah/emosional → jeda ragu → backspace cepat dengan smooth caret mundur → mengetik lirik aslinya.
-  - **Auto-Closing Brackets (`autoCloseBrackets`)**, **Mechanical Keyboard SFX (`typingSfxVolume`)**, **Curved OLED Monitor**, **`f/1.4` Shallow DOF Blur**, **Auto-Clamped Popups & Hover Tooltips**, **`C³` 600Hz Physics Gimbal**, **VS Code Smooth Caret**, **Pure Keyboard `Enter`/`Tab` Autocomplete**, dan live FFT Status Bar equalizer.
-- **100% Cross-Platform Node.js (`.mjs`), Audio Slicer (`-14 LUFS`) & Zero-Wait Scaffold**:
-  - Seluruh CLI ditulis dalam Node.js ESM murni — jalan mulus di **Windows, macOS, dan Linux**.
-  - **Auto Audio Slicer + Loudness Normalizer (`slice_audio.mjs`)** — potong klip sesuai durasi + normalisasi `-14 LUFS` standar TikTok/Reels (hemat RAM `useAudioData` hingga ~8×).
-  - **Remix / Non-LRCLIB Onset Detector (`detect_onsets.mjs`)** — deteksi jeda/frasa vokal otomatis via FFmpeg (atau `whisper` lokal opsional) untuk lagu remix yang tidak ada di LRCLIB.
-  - **Zero-Wait Runtime Cache** — menautkan cache `node_modules` & Chrome Headless Shell yang sudah ada sehingga proyek baru siap dalam `< 2 detik`.
+![Preview 10 Style Video Lirik Coding](./references/style-gallery-10.jpg)
 
 ---
 
-## Daftar 10 Signature Styles
+## Apa yang Bisa Dilakukan?
 
-| # | Style ID | Nama Style | Cocok Untuk Mood / Genre | UI Chrome + Panel + FX | Code Paradigm |
-| :-: | :--- | :--- | :--- | :--- | :--- |
-| **01** | `midnight-velvet` | **Midnight Velvet** | Galau tengah malam, indie pop (`multo.rs` vibe) | macOS VS Code + `TERMINAL` + Git Gutter | Rust `pub async fn<'forever>` |
-| **02** | `noir-zen` | **Noir Zen** | A24 rain-noir, patah hati sunyi & dingin | Zen glass pill + `PROBLEMS` + Minimap + grain | TypeScript `const`, `throw Error`, `process.exit(404)`, `export default null` |
-| **03** | `cyber-tokyo` | **Cyber Tokyo** | Synthwave, R&B malam, neon Shinjuku | AI `✦ COMPOSER` HUD + `TERMINAL` + Minimap | TypeScript React (`useEffect`, `useState`, `return null`) |
-| **04** | `crimson-crash` | **Crimson Crash** | Rock, emo, heartbreak agresif | macOS VS Code + `PROBLEMS` + heavy flare | Rust `enum` + `match` + `panic!` + `drop()` |
-| **05** | `crt-hacker` | **CRT Hacker** | Phonk, dark electronic, retro Matrix 1999 | Raw Linux `TTY1` + `TERMINAL` + **CRT scanlines** | Python/Kernel (`while True`, `os.kill`, `raise SystemExit`) |
-| **06** | `arctic-frost` | **Arctic Frost** | Acoustic, ballad piano sedih, minimalis | Zen glass pill + **full-canvas** + Minimap | Python `@dataclass` / `class` |
-| **07** | `amber-vinyl` | **Amber Vinyl** | Nostalgia, lo-fi, jazz, 90s indie hangat | Apple Xcode bar (`▶`) + **full-canvas** + 35mm grain | Go concurrency (`context`, `defer`, `select`) |
-| **08** | `neovim-ghost` | **Neovim Ghost** | Indie alt, brooding purist dark dev | Neovim `INSERT` HUD + `TERMINAL` + TokyoNight | Rust `impl Drop for Us` |
-| **09** | `emerald-rain` | **Emerald Rain** | Hujan malam, shoegaze, indie Indonesia | Apple Xcode bar + `PROBLEMS` + heavy wet glass | TypeScript EventEmitter (`rain.on`, `Promise.reject`) |
-| **10** | `sakura-dream` | **Sakura Dream** | J-Pop, anime OST, city-pop, bittersweet | AI `✦ COMPOSER` HUD + **full-canvas** + pastel bokeh | TypeScript Promise chain (`.then` / `.catch`) |
-
-Lihat [references/style-catalog.md](./references/style-catalog.md) untuk blueprint kode dan spesifikasi visual lengkap setiap style.
+- **Tinggal minta lewat chat** — kirim judul lagu, potongan lirik, file musik di laptop, atau link YouTube, lalu AI agent mengerjakan semuanya sampai jadi video `.mp4`.
+- **10 pilihan gaya visual siap pakai** — otomatis menyesuaikan mood lagu (galau, neon malam, retro hacker, estetik minimalis, anime, dll.) dan tetap bisa kamu pilih sendiri.
+- **Efek mengetik seperti editor asli** — teks muncul sinkron dengan suara penyanyi lengkap dengan autocomplete, AI ghost text, efek typo lalu dihapus, coret perubahan lirik, pindah tab saat chorus, dan suara ketikan keyboard (opsional).
+- **Siap upload TikTok, Reels & Shorts** — format vertikal HD tanpa watermark, perpindahan kamera halus per baris, dan ringan diputar di semua jenis HP.
+- **Praktis tanpa ribet** — jalan di Windows, macOS, dan Linux; tidak perlu install Remotion secara manual.
 
 ---
 
-## Cara Install ke Coding Agent
+## Yang Perlu Disiapkan
 
-### Opsi 1: 1 Perintah Universal via Skills CLI (Recommended)
-Otomatis mendeteksi dan memasang skill ke **Antigravity, Claude Code, Codex, Cursor, Windsurf, Gemini CLI**, dan coding agent lain yang kompatibel:
+Sebelum memakai skill ini, cukup pastikan dua aplikasi ini sudah ada di komputer kamu:
+
+1. **[Node.js 20+](https://nodejs.org/)**
+2. **FFmpeg**
+   - Windows: `winget install Gyan.FFmpeg`
+   - macOS: `brew install ffmpeg`
+   - Linux: `sudo apt install ffmpeg`
+
+> **Remotion tidak perlu di-install manual.** Saat pertama kali membuat video, AI agent akan memasangnya otomatis sekali saja, lalu dipakai ulang dengan cepat untuk video-video berikutnya.
+>
+> *(Opsional: pasang [yt-dlp](https://github.com/yt-dlp/yt-dlp) jika ingin mengunduh audio langsung dari link YouTube.)*
+
+---
+
+## Cara Pasang
+
+### Cara Tercepat (Disarankan)
+
+Jalankan 1 perintah ini di terminal — otomatis memasang ke **Antigravity, Claude Code, Codex, Cursor, Windsurf, Gemini CLI**, dan AI agent lain yang kompatibel:
 
 ```bash
 npx skills add zmy16/code-lyric-video
 ```
 
-### Opsi 2: Install Manual per Coding Agent
+Setelah selesai, mulai chat baru di AI agent kamu agar skill langsung aktif.
 
-#### 1. Google Antigravity
-- **Global (aktif di semua workspace)**:
-  ```powershell
-  # Windows (PowerShell)
-  git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.gemini\config\skills\code-lyric-video"
-  ```
-  ```bash
-  # macOS / Linux
-  git clone https://github.com/zmy16/code-lyric-video.git ~/.gemini/config/skills/code-lyric-video
-  ```
-- **Per-Project**: clone ke `.agents/skills/code-lyric-video` di root repository proyekmu.
+<details>
+<summary><b>Cara pasang manual atau lewat file <code>.skill</code></b></summary>
 
-#### 2. Claude Code
-- **Global**:
-  ```powershell
-  # Windows (PowerShell)
-  git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.claude\skills\code-lyric-video"
-  ```
-  ```bash
-  # macOS / Linux
-  git clone https://github.com/zmy16/code-lyric-video.git ~/.claude/skills/code-lyric-video
-  ```
-- **Per-Project**: clone ke `.claude/skills/code-lyric-video` di root proyek.
+#### 1. Download file `.skill`
+Unduh `code-lyric-video.skill` di halaman [Releases terbaru](https://github.com/zmy16/code-lyric-video/releases/latest), lalu import lewat menu Skills Manager di AI agent kamu (atau ekstrak ke folder skills di bawah).
 
-#### 3. OpenAI Codex CLI / Universal Agent Skills (`.agents`)
-```powershell
-# Windows (PowerShell)
-git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.agents\skills\code-lyric-video"
-```
-```bash
-# macOS / Linux
-git clone https://github.com/zmy16/code-lyric-video.git ~/.agents/skills/code-lyric-video
-```
+#### 2. Clone manual lewat Git
 
-#### 4. Cursor / Gemini CLI / Agent Lainnya
-- **Cursor**: clone ke `~/.cursor/skills/code-lyric-video` (atau `.cursor/skills/code-lyric-video` di proyek).
-- **Gemini CLI**: clone ke `~/.gemini/skills/code-lyric-video`.
-- Setelah selesai, restart sesi chat agent agar `SKILL.md` langsung terbaca otomatis.
+- **Antigravity**
+  - Windows: `git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.gemini\config\skills\code-lyric-video"`
+  - macOS / Linux: `git clone https://github.com/zmy16/code-lyric-video.git ~/.gemini/config/skills/code-lyric-video`
+- **Claude Code**
+  - Windows: `git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.claude\skills\code-lyric-video"`
+  - macOS / Linux: `git clone https://github.com/zmy16/code-lyric-video.git ~/.claude/skills/code-lyric-video`
+- **Codex / Universal (`.agents`)**
+  - Windows: `git clone https://github.com/zmy16/code-lyric-video.git "$env:USERPROFILE\.agents\skills\code-lyric-video"`
+  - macOS / Linux: `git clone https://github.com/zmy16/code-lyric-video.git ~/.agents/skills/code-lyric-video`
+- **Cursor**: clone ke `~/.cursor/skills/code-lyric-video`
+- **Gemini CLI**: clone ke `~/.gemini/skills/code-lyric-video`
 
-### Opsi 3: Download Paket `.skill`
-Unduh file `code-lyric-video.skill` dari halaman [GitHub Releases](https://github.com/zmy16/code-lyric-video/releases/latest), lalu import lewat menu Skills Manager (jika tersedia) atau ekstrak isi foldernya ke salah satu path `skills/` di atas.
+</details>
 
 ---
 
-## Prasyarat (Prerequisites)
+## Cara Pakai
 
-- **Wajib**:
-  - **Node.js 20+** — untuk menjalankan Remotion dan seluruh CLI `.mjs` cross-platform.
-  - **FFmpeg** — untuk potong audio, normalisasi `-14 LUFS`, optik Curved OLED, dan encoding H.264 High@4.1 (`winget install Gyan.FFmpeg` di Windows / `brew install ffmpeg` di macOS / `sudo apt install ffmpeg` di Linux).
-- **Otomatis (Tidak Perlu Install Manual)**:
-  - **Remotion & Chrome Headless Shell (~131 MB)** — otomatis terpasang sekali oleh AI agent pada pembuatan video pertama, lalu otomatis di-cache dan dipakai ulang dalam `< 2 detik` untuk lagu-lagu berikutnya.
-- **Opsional**:
-  - **yt-dlp** — hanya dibutuhkan jika ingin mengunduh audio langsung dari YouTube URL (`pip install -U yt-dlp`).
-  - **Whisper CLI lokal** — opsional untuk auto-transcribe timestamp lagu remix yang tidak ada di LRCLIB (`detect_onsets.mjs --whisper`).
+Cukup tulis permintaan santai ke AI agent kamu, misalnya:
+
+> *"Buatkan video lirik coding untuk The 1975 - About You bagian chorus"*
+
+> *"Bikin video lirik coding dari lagu di folder Download saya, pakai style Cyber Tokyo"*
+
+> *"Buatkan video lirik coding untuk Radiohead - Creep, tanpa suara biar saya pakai sound asli TikTok"*
+
+AI agent akan memandu secara otomatis:
+1. Mencari audio & lirik yang sinkron,
+2. Merekomendasikan style yang paling cocok untuk kamu konfirmasi,
+3. Menampilkan preview tampilan sebelum render,
+4. Merender video HD vertikal (plus cover thumbnail jika diminta) ke folder tujuan.
+
+> **Tips upload TikTok:** Aktifkan **"Izinkan unggahan berkualitas tinggi"** di menu *Opsi lainnya* sebelum posting agar hasil video tetap tajam.
 
 ---
 
-## Cara Penggunaan
+## Pilihan 10 Style
 
-Setelah terpasang, cukup kirim judul lagu, potongan lirik, atau link YouTube ke AI agent kamu:
+| # | Nama Style | Cocok Untuk Lagu / Nuansa |
+| :-: | :--- | :--- |
+| **01** | **Midnight Velvet** | Galau tengah malam, indie pop klasik |
+| **02** | **Noir Zen** | Patah hati sunyi, minimalis monokrom ala film A24 |
+| **03** | **Cyber Tokyo** | Synthwave, R&B malam, nuansa neon kota |
+| **04** | **Crimson Crash** | Rock, emo, patah hati intens & dramatis |
+| **05** | **CRT Hacker** | Phonk, remix gelap, elektronik, retro Matrix |
+| **06** | **Arctic Frost** | Akustik, ballad piano sedih, bersih & tenang |
+| **07** | **Amber Vinyl** | Nostalgia hangat, lo-fi, jazz, indie 90-an |
+| **08** | **Neovim Ghost** | Indie alternatif gelap, clean & tajam |
+| **09** | **Emerald Rain** | Hujan malam, shoegaze, indie Indonesia |
+| **10** | **Sakura Dream** | J-Pop, OST anime, city-pop, manis-pahit |
 
-> *"Buat video lirik coding untuk Radiohead - Creep bagian outro chorus"*
+<details>
+<summary><b>Untuk developer (detail teknis & katalog lengkap)</b></summary>
 
-Agent akan otomatis menjalankan alur berikut:
-1. Memeriksa library musik lokal & metadata YouTube URL,
-2. Mendeteksi style paling cocok (`01`–`10`) dan meminta konfirmasi pilihanmu,
-3. Memotong audio + normalisasi `-14 LUFS` (`slice_audio.mjs`) dan menarik timestamp lirik `.lrc` (lokal / LRCLIB / `detect_onsets.mjs` untuk remix),
-4. Melakukan Zero-Wait scaffold proyek & menulis kode orisinal sesuai code paradigm style pilihanmu (termasuk AI Ghost Text, Git Diff Plot-Twist, Tab Switch, Cadence Cues, Typo+Backspace, Auto-Closing Brackets, dan Mechanical SFX jika cocok),
-5. Menjalankan `audit_song.mjs` (<1s) + 2×2 Safe-Zone preview sheet (`npm run preview:safe`) sebelum merender 1 file **Universal All-Device 30fps Curved-OLED Cinema-HD** + cover PNG lewat 1 perintah `npm run render:thumb`.
+- Blueprint bahasa pemrograman & spesifikasi visual tiap style: [references/style-catalog.md](./references/style-catalog.md)
+- Panduan teknis sinkronisasi, kamera, & encoding: [references/design-and-sync-guide.md](./references/design-and-sync-guide.md)
+- Instruksi alur kerja agent: [SKILL.md](./SKILL.md)
+
+</details>
 
 ---
 
